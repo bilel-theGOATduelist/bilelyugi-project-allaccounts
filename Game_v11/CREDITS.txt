@@ -1,0 +1,5 @@
+CREDITS - Bilel&&Yugi v11
+Symbols of the buttons and cards (fonts/bilelyugi-symbols.ttf, textures/bilelyugi/icon_*.png) and the creatures on the Vex Leader cards:
+  icons from https://game-icons.net, licence CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), recolored and combined. Their authors keep the credit.
+Game: Project Ignis / EDOPro (https://github.com/edo9300/edopro) and its engine ocgcore, licence AGPL-3.0. Computer opponent: WindBot Ignite.
+KEEP THIS FILE with every copy of the game that you give to someone.

@@ -1,0 +1,124 @@
+name: Build BilelYugi client
+on:
+  workflow_dispatch:
+  push:
+    branches: [lead-v11]
+env:
+  DEPENDENCIES_BASE_URL: https://github.com/edo9300/edopro-vcpkg-cache/releases/latest/download
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      TRAVIS_OS_NAME: windows
+      DXSDK_DIR: /c/d3d9sdk/
+      VCPKG_ROOT: /c/vcpkg2
+      VS_GEN: vs2022
+      BUILD_CONFIG: release
+      ARCH: x86
+    steps:
+      - name: Keep line endings as they are (needed for the patch)
+        shell: bash
+        run: git config --global core.autocrlf false
+      - name: Get this kit (the patch)
+        uses: actions/checkout@v4
+        with:
+          path: kit
+      - name: Get the official EDOPro source, version 41.0.2
+        uses: actions/checkout@v4
+        with:
+          repository: edo9300/edopro
+          ref: 41.0.2
+          path: edopro
+          fetch-depth: 1
+      - name: Apply the Bilel&&Yugi patch
+        shell: bash
+        working-directory: edopro
+        run: |
+          git apply --check --ignore-whitespace ../kit/patch/bilelyugi_client_pyramid_phase.diff
+          git apply --ignore-whitespace ../kit/patch/bilelyugi_client_pyramid_phase.diff
+          git diff --stat
+      - name: Apply the Lead's window patch (colored windows, on top of Trinity's patch)
+        shell: bash
+        working-directory: edopro
+        run: |
+          git apply --check --ignore-whitespace ../kit/patch/bilelyugi_client_lead_windows.diff
+          git apply --ignore-whitespace ../kit/patch/bilelyugi_client_lead_windows.diff
+          git status --short
+      - name: Fix Irrlicht C++ standard (the downloaded Irrlicht needs C++17)
+        shell: bash
+        working-directory: edopro
+        run: |
+          sed -i 's/^project "Irrlicht"$/project "Irrlicht"\n\tcppdialect "C++17"/' irrlicht/premake5.lua
+          head -4 irrlicht/premake5.lua
+          grep -q 'cppdialect "C++17"' irrlicht/premake5.lua
+      - name: Fix fmt::localtime (removed in the newest fmt library)
+        shell: bash
+        working-directory: edopro
+        run: |
+          sed -E -i 's/fmt::localtime\(([A-Za-z_]+)\)/*std::localtime(\&\1)/g' gframe/*.cpp gframe/*.h
+          grep -rn "std::localtime" gframe | cut -c1-120
+      - name: Choose the dependency package
+        shell: bash
+        run: echo "VCPKG_CACHE_ZIP_URL=$DEPENDENCIES_BASE_URL/installed_x86-windows-static-vs2022.zip" >> $GITHUB_ENV
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v2
+      - name: Create unzip command using 7-Zip
+        shell: bash
+        run: |
+          mkdir -p "$HOME/bin"
+          cat << 'EOF' > "$HOME/bin/unzip"
+          #!/usr/bin/env bash
+          set -e
+          SEVENZ="$(command -v 7z || echo "/c/Program Files/7-Zip/7z.exe")"
+          CMD="x"
+          DEST=""
+          ARCHIVE=""
+          FILES=()
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) DEST="$2"; shift 2 ;;
+              -d*) DEST="${1#-d}"; shift ;;
+              -*) case "$1" in *j*) CMD="e" ;; esac; shift ;;
+              *) if [ -z "$ARCHIVE" ]; then ARCHIVE="$1"; else FILES+=("$1"); fi; shift ;;
+            esac
+          done
+          [ -n "$ARCHIVE" ] || { echo "unzip: missing archive" >&2; exit 1; }
+          [ -f "$ARCHIVE" ] || [ ! -f "${ARCHIVE}.zip" ] || ARCHIVE="${ARCHIVE}.zip"
+          ARGS=("$CMD" "-y" "-aoa" "-bd")
+          if [ -n "$DEST" ]; then
+            mkdir -p "$DEST"
+            ARGS+=("-o$(cygpath -w "$DEST")")
+          fi
+          ARGS+=("$(cygpath -w "$ARCHIVE")")
+          [ ${#FILES[@]} -eq 0 ] || ARGS+=("${FILES[@]}")
+          "$SEVENZ" "${ARGS[@]}"
+          EOF
+          chmod +x "$HOME/bin/unzip"
+          cygpath -w "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Install premake
+        shell: bash
+        working-directory: edopro
+        run: ./travis/install-premake5.sh
+      - name: Install dependencies (this takes a while)
+        shell: bash
+        working-directory: edopro
+        run: ./travis/dependencies.sh
+      - name: Build (this takes a while)
+        shell: bash
+        working-directory: edopro
+        run: ./travis/build.sh
+      - name: Show the result
+        shell: bash
+        working-directory: edopro
+        run: |
+          ls -la bin/release/ || ls -laR bin | head -40
+          sha256sum bin/release/ygoprodll.exe || true
+          f=$(find bin -name ygoprodll.exe | head -1)
+          echo "::notice title=client file::$f size=$(stat -c %s "$f") sha256=$(sha256sum "$f" | cut -c1-64)"
+      - name: Keep the client file
+        uses: actions/upload-artifact@v4
+        with:
+          name: BilelYugi-client-lead-v11
+          path: |
+            edopro/bin/**/ygoprodll.exe
+          if-no-files-found: error

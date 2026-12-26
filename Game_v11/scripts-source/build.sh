@@ -1,0 +1,4 @@
+set -e
+cd /home/claude/v11/src; python3 merge.py >/dev/null && cp bilelyugi_vex_*.lua ../files/expansions/script/ && python3 strings.py ../files/expansions/bilelyugi_vex_windows.cdb && (cd ../files/puzzles; python3 ../../src/puzzles.py)
+
+mkdir -p ../files/expansions/pics; cp ../out/pics/*.jpg ../files/expansions/pics/; cp -r ../out/textures ../out/fonts ../files/

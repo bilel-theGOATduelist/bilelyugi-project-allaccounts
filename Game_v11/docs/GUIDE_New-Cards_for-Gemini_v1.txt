@@ -1,0 +1,61 @@
+GUIDE_New-Cards_for-Gemini_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-26)
+FOR: Gemini Pro, who adds the new custom cards of every archetype (Vex, Summa, Pyramid, others).
+BASE: the assembled game v11 (package GAME_Bilel-Yugi_v11_TEST). Sources: repository bilelyugi-project-allaccounts, folder Game_v11, or the ZIP FOR-AI_Game-v11_Sources_v1.zip.
+
+1. THE EASY WAY
+ Open card_kit/make_cards.py. It holds ONE list of cards with 4 working examples (a Leader, a Summa, a Pyramid Spell, a monster without effect).
+ Replace the examples by your cards, change PACKAGE, run "python3 make_cards.py". It checks the usual mistakes and writes the folder:
+   <PACKAGE>/expansions/<PACKAGE>.cdb          names, texts, ATK/DEF...
+   <PACKAGE>/expansions/script/c<id>.lua       one script per card
+   <PACKAGE>/expansions/pics/                  put <id>.jpg here (optional)
+ Bilel copies the folder "expansions" into C:\BilelYugi (say yes to merge; nothing of the game is replaced). That is the whole installation.
+ The 4 examples were played by the Lead in the real engine: Summa Summon, draw effect, blind pick in the Pyramid, abilities: OK.
+
+2. YOUR CARD NUMBERS (ids). Never use another number; nobody else uses these.
+   900001000-900001999  Vex Leaders and Vex cards
+   900002000-900002999  Pyramid cards
+   900101000-900101999  Summa monsters, their materials and support
+   Taken by the game itself, do not touch: 900000001-900000999 and 900100001-900100999.
+
+3. A VEX LEADER
+ One call: VexInt.RegisterLeader(c,{ name=..., <ability>={max_uses=N, allow_self=true/false, match=function(tc,leader) return <test> end}, ... })
+   manifest   = flip one of your face-down monsters face-up        vex_block  = change the attacked monster (Vex step)
+   chpos      = change battle position                             swap       = exchange the zones of 2 of your monsters
+   vex_attack = attack during the opponent's turn
+ - Leave out the abilities the Leader does not have.  - max_uses = times per TURN. The rule "one ability per phase" and "one face-up Leader per player" are automatic.
+ - For the test use VexInt.Prop.* (IsLevel, IsLevelBelow, IsLevelAbove, IsRank..., IsLink..., IsRace, IsAttribute, IsCode, IsSetCard, IsNormal, IsEffect, IsTuner). They read face-down cards the way Bilel decided (printed values). Combine with "and" / "or". Everything = true. "Not itself" = allow_self=false.
+ - A Leader may ALSO have ordinary effects (Trigger, Ignition...): add them after RegisterLeader in the script.
+ - Windows, titles, buttons, counters and mutes are automatic. Never write your own Vex window.
+
+4. A SUMMA MONSTER (Extra Deck)
+ Summa.AddProcedure(c,min,max)   or   Summa.AddProcedure(c,min,max,function(c,sc,tp) return <limit on the materials> end)
+ - Total ATK of the materials = its printed ATK, and total DEF = its printed DEF, EXACTLY. Current values count (boosts too).
+ - So CHECK that a set of real materials exists: write the sum in your README (example: 1500/800 + 1500/800 = 3000/1600).
+ - "If this card is Summa Summoned": condition e:GetHandler():IsSummonType(SUMMON_TYPE_SUMMA) on EVENT_SPSUMMON_SUCCESS.
+ - Card type in the database: monster + effect + TYPE_SUMMA (0x8). kind='summa' does it.
+
+5. A PYRAMID CARD. Use only these doors (file bilelyugi_pyramid.lua). owner = the player whose Pyramid it is.
+   LOOK     Pyramid.See(viewer,g,text)  only the viewer sees the faces. text = message to the other player, nil = in secret
+   GET      Pyramid.GetAll(owner)  Pyramid.GetLayer(owner,k)  Pyramid.GetLayers(owner)  Pyramid.SelectLayer(tp,owner)
+   RANDOM   Pyramid.RandomLayer(owner)  Pyramid.RandomCard(g)          BLIND PICK  Pyramid.Pick(tp,g,min,max)
+   TAKE OUT Pyramid.ToHand(g) ToGrave(g) ToDeck(g) BanishUp(g) SpSummon(tp,g,pos)     (each leaves a HOLE)
+   PUT IN   Pyramid.HasHoles(owner) in the condition, then Pyramid.Add(card,layer or nil,owner)
+   EXCHANGE Pyramid.Swap(old,new,moveOut)     LOCK  Pyramid.Lock(tp,"build" or "claim",untilturn,text) - see c900000514.lua
+ - Start every condition with "Pyramid and ...": the rule can be OFF.  - Never move a Pyramid card with Duel.SendtoHand etc. directly: the layers would be wrong.
+
+6. TEXTS AND SYMBOLS
+ In a text or a string of the kit write {manifest} {vex_block} {chpos} {swap} {vex_attack} {vexset} {leader} {build} {claim} {summa}: they become the small drawings of the game.
+ Short, clear, serious ("We are duelists, not teenagers"). In a menu made with Duel.SelectOption, a button that STARTS with a symbol gets its color.
+
+7. MISTAKES THAT ALREADY COST US TIME
+ - Duel.Hint(HINT_CARD,...) shows the card to BOTH players. To show a hidden card to one player: Duel.Hint(HINT_EFFECT,player,code).
+ - Vex zones are Monster Zones with sequence 7-11 and Spell/Trap Zones with sequence 8-12. An effect "in the Main Monster Zone" must test c:GetSequence()<5.
+ - Do not edit the shared files (bilelyugi_*.lua, proc_summa.lua, vex databases). If you need a new ability or a new door, describe it in a message to the Lead.
+ - Do not use RegisterFlagEffect with RESET_PHASE for "once per phase": use SetCountLimit.
+ - Card numbers in a .cdb and the file name c<id>.lua must be the same number.
+
+8. HOW BILEL TESTS
+ Put your cards in a new deck: deck\<PACKAGE>.ydk (one card number per line; "#main", "#extra", "!side"). Main deck 40-60 cards, Extra 15 at most.
+ To let the computer play them: replace some lines of deck\BilelYugi_The-AI-Partner.ydk by your numbers.
+ Then LAN + AI > Host > OK > choose your deck > Local AI > Add AI player > Ready > Start.
+ In your README write, for each card, ONE thing to do and what must happen.

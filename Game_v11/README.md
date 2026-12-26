@@ -1,0 +1,27 @@
+# Bilel&&Yugi v11 - the assembled game (CLAUDE-LEAD, 2026-12-26)
+Everything needed to rebuild, change and continue the game. Read this page, then only the part you need.
+
+| Folder | What | Owner |
+|---|---|---|
+| `game-files/` | exactly what is installed into `C:\BilelYugi` (scripts, card databases, pictures, fonts, puzzles, decks) | all |
+| `card_kit/` | **new cards**: `make_cards.py` + 4 working examples. Guide: `docs/GUIDE_New-Cards_for-Gemini_v1.txt` | Gemini |
+| `engine/` | one patch on ocgcore commit `baa3881` + how to build `ocgcore.dll` | Lead |
+| `client/` | two patches on EDOPro 41.0.2 (first Trinity's `pyramid_phase`, then the Lead's `lead_windows`), the changed files in full, the GitHub build recipe | Trinity, Lead |
+| `scripts-source/` | the tables that write the scripts: `strings.py` (all window texts), `leaders.py`, `puzzles.py`, `art.py`/`assets.py`/`ic.py` (pictures), `window.tmpl.lua` (the Vex window). Run `build.sh` | Lead |
+| `computer-opponent/` | WindBot patch: Vex zones + answers to our windows (`gen.py`) | Lead |
+| `tests/` | `v11.py` = hundreds of automatic duels; `auto.py` = plays the real game by looking at the screen; `batsim.py` = tests the installer | Lead |
+| `docs/` | guide, messages, rules of the ability windows | all |
+
+## The game in 10 lines
+1. The engine (`ocgcore.dll`) loads `bilelyugi_global.lua` at the start of every duel. `bilelyugi_settings.lua` switches each rule ON/OFF.
+2. Pyramid: `bilelyugi_pyramid.lua` (Trinity). Summa: `proc_summa.lua` (Relay). Leaders: `bilelyugi_vex_interactions.lua` (Gemini + Lead). Vex window and Vex-set: `bilelyugi_vex_window.lua`, `bilelyugi_vex.lua` (Lead).
+3. Vex zones: Monster Zones sequence 7-11, Spell/Trap Zones sequence 8-12 (`Duel.MoveToVexZone`).
+4. `REASON_PYRAMID` 0x80000000 = "this card enters the Pyramid".
+5. Texts are in `.cdb` files; a text that starts with a symbol (U+E900...) gives the button its color.
+6. The screen: `client/changed_files/bilelyugi_view.cpp` (camera, zones, hands), `bilelyugi_ui.cpp` (windows).
+7. Official puzzles stay official: our rules are OFF in a puzzle unless it sets `BILELYUGI_RULES`.
+8. Card numbers: see section 2 of the guide.
+9. Windows client: branch `lead-v11` of `bilelyugi-client`; every push builds it.
+10. Never edit a file of another owner without telling him; new package = new name.
+
+The scripts contain paths of the Lead's own workspace (`/home/claude/...`): change them to yours.

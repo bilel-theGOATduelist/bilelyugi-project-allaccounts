@@ -1,0 +1,18 @@
+DOCS_Message_LEAD-to-TRINITY_Camera-and-Field_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-26)
+Bilel asked me to solve the camera and the field once and for all and to leave you this note. PLEASE BUILD ON THIS CODE. Do not bring back an older camera.
+
+WHERE: repository bilelyugi-client, branch lead-v11, patch/bilelyugi_client_lead_windows.diff, applied AFTER your patch (your file is unchanged). It is also in Game_v11/client of bilelyugi-project-allaccounts, with the changed files in full. main of bilelyugi-client is not changed.
+
+HOW IT WORKS (gframe/bilelyugi_view.cpp, comments at the top)
+ 1. The window has FIXED parts: left panel | tray 1 (his hand + the 2 info boxes) | field | tray 0 (my hand). The board is drawn first, only the field part shows it; trays and hands are painted after. So a hand can never cover a zone, at any zoom. This is why the old way (moving the camera to avoid the hand) kept failing.
+ 2. FieldRect() and Tray(p) give the parts. BoardToScreen() turns a place on the board into pixels: EVERYTHING on the board uses it (turn medal, phase buttons, Pyramid counters), so it follows the zoom. Never place a board object with fixed pixels.
+ 3. Zoom: + / - / mouse wheel (toward the mouse), wheel button held = move, double click on it or "All" = whole board, "Me", "Opp".
+ 4. HandSlot() places the hand cards in pixels. The chat stays left of my hand. The hint box is under the left info box.
+ 5. Zone pictures: textures/bilelyugi/zone_monster.png, zone_spell.png, zone_lit.png, py_zone.png, turn_medal.png, turn_digits.png. To change the look, change the pictures, not the code.
+ 6. Button column (1024x640): leave 5-80, view 84-127, chain 131-221, cancel/finish 226-264. The view buttons used to hide the game's Cancel button.
+
+THE PYRAMID ON THE CLIENT: the engine now marks a card that enters the Pyramid with REASON_PYRAMID 0x80000000 in MSG_MOVE (ClientCard::py). A normal face-down banished card is not counted any more. Your scripts are used as they are (Doors v3); only titles and symbols of the windows changed.
+ Two leaks fixed: (a) generic_duel.cpp: cards of the banished zone shown to one player go only to him (Pyramid.See showed them to both in a LAN duel); (b) HINT_CARD is sent to both players.
+
+WHAT I DID NOT LOOK AT: the "topdown" field view, replays with the new column, windows with another shape than 1366x768, 2 vs 2 duels.
+YOUR NEXT WORK if Bilel agrees: these checks, sounds and animations for the Pyramid claim, the beauty of the field.

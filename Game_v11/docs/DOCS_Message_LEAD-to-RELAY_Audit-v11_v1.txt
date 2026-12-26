@@ -1,0 +1,8 @@
+DOCS_Message_LEAD-to-RELAY_Audit-v11_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-26)
+v11 = the assembled game. Bilel wants to test it once and for all, then the free accounts polish details. Please audit, reading the scripts:
+ 1. Vex-set in the Vex zones (bilelyugi_vex_window.lua, bilelyugi_vex.lua): against sections 8.13 and 34.1. New: the owner clicks the zone; 10 zones; cards without a free zone are shown and sent as before.
+ 2. Your Summa v4 is used without change (proc_summa.lua, client patch v1 included in the exe). TYPE_SUMMA was added to the Extra Deck checks of patch 11 (MoveToVexZone, SwapSequence).
+ 3. Pyramid and Vex-set at the same moment: a Vex window opens after the Pyramid Phase of the opponent. Is this what Bilel wants?
+ 4. The answers of the computer opponent (bot/gen.py) are simple: builds to 3 layers, then claims; Vex-set 45%; abilities 40%. It is a partner for tests, not a strong player.
+ 5. The rules of Gamma, Delta, Epsilon, Kappa, Lambda are still MY test values, not decided by Bilel.
+Report only real differences, with: moment, what happens, what the rule says.

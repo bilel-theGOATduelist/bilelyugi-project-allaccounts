@@ -1,0 +1,1798 @@
+diff --git a/card.cpp b/card.cpp
+index 906bf05..e7a8894 100644
+--- a/card.cpp
++++ b/card.cpp
+@@ -118,18 +118,18 @@ void insert_value(std::vector<uint8_t>& vec, const T& _val) {
+ #define CHECK_AND_INSERT(query, value)CHECK_AND_INSERT_T(query, value, uint32_t)
+ 
+ void card::get_infos(uint32_t query_flag) {
+-	CHECK_AND_INSERT(QUERY_CODE, data.code);
++	CHECK_AND_INSERT(QUERY_CODE, get_msg_code());
+ 	CHECK_AND_INSERT(QUERY_POSITION, get_info_location().position);
+-	CHECK_AND_INSERT(QUERY_ALIAS, get_code());
+-	CHECK_AND_INSERT(QUERY_TYPE, get_type());
+-	CHECK_AND_INSERT(QUERY_LEVEL, get_level());
+-	CHECK_AND_INSERT(QUERY_RANK, get_rank());
+-	CHECK_AND_INSERT(QUERY_ATTRIBUTE, get_attribute());
+-	CHECK_AND_INSERT_T(QUERY_RACE, get_race(), uint64_t);
+-	CHECK_AND_INSERT(QUERY_ATTACK, get_attack());
+-	CHECK_AND_INSERT(QUERY_DEFENSE, get_defense());
+-	CHECK_AND_INSERT(QUERY_BASE_ATTACK, get_base_attack());
+-	CHECK_AND_INSERT(QUERY_BASE_DEFENSE, get_base_defense());
++	CHECK_AND_INSERT(QUERY_ALIAS, pyramid_hidden ? static_cast<uint32_t>(0) : static_cast<uint32_t>(get_code()));
++	CHECK_AND_INSERT(QUERY_TYPE, pyramid_hidden ? static_cast<uint32_t>(0) : static_cast<uint32_t>(get_type()));
++	CHECK_AND_INSERT(QUERY_LEVEL, pyramid_hidden ? static_cast<uint32_t>(0) : static_cast<uint32_t>(get_level()));
++	CHECK_AND_INSERT(QUERY_RANK, pyramid_hidden ? static_cast<uint32_t>(0) : static_cast<uint32_t>(get_rank()));
++	CHECK_AND_INSERT(QUERY_ATTRIBUTE, pyramid_hidden ? static_cast<uint32_t>(0) : static_cast<uint32_t>(get_attribute()));
++	CHECK_AND_INSERT_T(QUERY_RACE, pyramid_hidden ? uint64_t{0} : static_cast<uint64_t>(get_race()), uint64_t);
++	CHECK_AND_INSERT(QUERY_ATTACK, pyramid_hidden ? static_cast<int32_t>(0) : static_cast<int32_t>(get_attack()));
++	CHECK_AND_INSERT(QUERY_DEFENSE, pyramid_hidden ? static_cast<int32_t>(0) : static_cast<int32_t>(get_defense()));
++	CHECK_AND_INSERT(QUERY_BASE_ATTACK, pyramid_hidden ? static_cast<int32_t>(0) : static_cast<int32_t>(get_base_attack()));
++	CHECK_AND_INSERT(QUERY_BASE_DEFENSE, pyramid_hidden ? static_cast<int32_t>(0) : static_cast<int32_t>(get_base_defense()));
+ 	CHECK_AND_INSERT(QUERY_REASON, current.reason);
+ 	CHECK_AND_INSERT(QUERY_COVER, cover);
+ 	if(query_flag & QUERY_REASON_CARD) {
+@@ -2191,6 +2191,8 @@ int32_t card::destination_redirect(uint8_t destination, uint32_t reason) {
+ 	uint32_t redirect;
+ 	if(data.type & TYPE_TOKEN)
+ 		return 0;
++	if(pyramid_hidden || pyramid_release)  //patch 07: no redirect for the Build and the Claim
++		return 0;
+ 	if(destination == LOCATION_HAND)
+ 		filter_effect(EFFECT_TO_HAND_REDIRECT, &es);
+ 	else if(destination == LOCATION_DECK)
+@@ -3092,7 +3094,7 @@ int32_t card::check_cost_condition(uint32_t ecode, uint8_t playerid, uint32_t su
+ // check if this is a normal summonable card
+ int32_t card::is_summonable_card() {
+ 	if(!(data.type & TYPE_MONSTER) || (data.type & (TYPE_RITUAL | TYPE_SPSUMMON
+-					  | TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK
++					  | TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_SUMMA
+ 					  | TYPE_TOKEN | TYPE_TRAPMONSTER)))
+ 		return FALSE;
+ 	return !is_affected_by_effect(EFFECT_UNSUMMONABLE_CARD);
+@@ -3524,6 +3526,8 @@ int32_t card::is_destructable_by_effect(effect* peffect, uint8_t playerid) {
+ 	return TRUE;
+ }
+ int32_t card::is_removeable(uint8_t playerid, uint8_t pos, uint32_t reason) {
++	if(pyramid_hidden)  //patch 07: building the Pyramid is not a banish: no "cannot be banished" effect can stop it
++		return TRUE;
+ 	if(!pduel->game_field->is_player_can_remove(playerid, this, reason))
+ 		return FALSE;
+ 	if(is_affected_by_effect(EFFECT_CANNOT_REMOVE))
+@@ -3612,6 +3616,8 @@ int32_t card::is_capable_send_to_grave(uint8_t playerid, uint32_t reason) {
+ 	return TRUE;
+ }
+ int32_t card::is_capable_send_to_hand(uint8_t playerid) {
++	if(pyramid_release)  //patch 07: the Claim is a hand expansion, not an add to the hand: no "cannot be added to the hand" effect can stop it
++		return TRUE;
+ 	if(is_status(STATUS_LEAVE_CONFIRMED))
+ 		return FALSE;
+ 	if((current.location == LOCATION_EXTRA) && is_extra_deck_monster())
+@@ -3741,7 +3747,8 @@ int32_t card::is_capable_cost_to_extra(uint8_t playerid) {
+ 	return TRUE;
+ }
+ int32_t card::is_capable_attack() {
+-	if(!is_position(POS_FACEUP_ATTACK) && !(is_position(POS_FACEUP_DEFENSE) && is_affected_by_effect(EFFECT_DEFENSE_ATTACK)))
++	//BILEL&&YUGI: a monster in face-down Attack Position (vex-set monster) may also declare an attack
++	if(!is_position(POS_FACEUP_ATTACK) && !is_position(POS_FACEDOWN_ATTACK) && !(is_position(POS_FACEUP_DEFENSE) && is_affected_by_effect(EFFECT_DEFENSE_ATTACK)))
+ 		return FALSE;
+ 	if(is_affected_by_effect(EFFECT_FORBIDDEN))
+ 		return FALSE;
+@@ -3852,6 +3859,8 @@ int32_t card::is_capable_be_effect_target(effect* peffect, uint8_t playerid) {
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_fusion_material(card* fcard, uint64_t summon_type, uint8_t playerid) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == fcard)
+ 		return FALSE;
+ 	if(is_status(STATUS_FORBIDDEN))
+@@ -3887,6 +3896,8 @@ int32_t card::is_can_be_fusion_material(card* fcard, uint64_t summon_type, uint8
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_synchro_material(card* scard, uint8_t playerid, card* /*tuner*/) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == scard)
+ 		return FALSE;
+ 	if(data.type & (TYPE_XYZ) && !(is_affected_by_effect(EFFECT_RANK_LEVEL) || is_affected_by_effect(EFFECT_RANK_LEVEL_S)))
+@@ -3915,6 +3926,8 @@ int32_t card::is_can_be_synchro_material(card* scard, uint8_t playerid, card* /*
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_ritual_material(card* scard, uint8_t playerid) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == scard)
+ 		return FALSE;
+ 	if(!(get_type() & TYPE_MONSTER))
+@@ -3938,6 +3951,8 @@ int32_t card::is_can_be_ritual_material(card* scard, uint8_t playerid) {
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_xyz_material(card* scard, uint8_t playerid, uint32_t reason) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == scard)
+ 		return FALSE;
+ 	if(data.type & TYPE_TOKEN)
+@@ -3966,6 +3981,8 @@ int32_t card::is_can_be_xyz_material(card* scard, uint8_t playerid, uint32_t rea
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_link_material(card* scard, uint8_t playerid) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == scard)
+ 		return FALSE;
+ 	if(!(get_type(scard, SUMMON_TYPE_LINK, playerid) & TYPE_MONSTER))
+@@ -3988,6 +4005,8 @@ int32_t card::is_can_be_link_material(card* scard, uint8_t playerid) {
+ 	return TRUE;
+ }
+ int32_t card::is_can_be_material(card* scard, uint64_t sumtype, uint8_t playerid) {
++	if(is_vex_facedown())
++		return FALSE; //BILEL&&YUGI Stage B
+ 	if(this == scard)
+ 		return FALSE;
+ 	if(sumtype & SUMMON_TYPE_FUSION)
+diff --git a/card.h b/card.h
+index 80383d9..fbb34a3 100644
+--- a/card.h
++++ b/card.h
+@@ -60,7 +60,8 @@ struct card_state {
+ 	static bool is_location(const T& loc_info, uint16_t loc) {
+ 		if(loc_info.location & static_cast<uint8_t>(loc))
+ 			return true;
+-		if((loc & LOCATION_EMZONE) && loc_info.location == LOCATION_MZONE && loc_info.sequence >= 5)
++		//BILEL&&YUGI Stage B: sequences 7-11 are the vexed monster zones: they are neither main nor extra monster zones (Bilel's rule 1 of the field layout)
++		if((loc & LOCATION_EMZONE) && loc_info.location == LOCATION_MZONE && loc_info.sequence >= 5 && loc_info.sequence < 7)
+ 			return true;
+ 		if((loc & LOCATION_MMZONE) && loc_info.location == LOCATION_MZONE && loc_info.sequence < 5)
+ 			return true;
+@@ -127,7 +128,12 @@ public:
+ 	};
+ 	summon_info summon;
+ 	uint32_t status{};
++	//BILEL&&YUGI Stage B: true while the card is in a vexed zone placed by Duel.MoveToVexZone as a Spell/Trap: a vex-set is NOT a Set, so the
++	//"can be activated the turn it was Set" effects (EFFECT_TRAP_ACT_IN_SET_TURN / EFFECT_QP_ACT_IN_SET_TURN) give nothing during the turn of the vex-set
++	bool bilel_vex_placed{ false };
+ 	uint32_t cover{};
++	bool pyramid_hidden{ false }; //Bilel&&Yugi: card face hidden from every player (Pyramid Stack)
++	bool pyramid_release{ false }; //Bilel&&Yugi (patch 06): the card was just released from the Pyramid; its next move out of the banished zone raises no EVENT_MOVE
+ 	sendto_param_t sendto_param{};
+ 	uint32_t release_param{};
+ 	uint32_t sum_param{};
+@@ -199,6 +205,9 @@ public:
+ 	loc_info get_info_location();
+ 	uint32_t second_code(uint32_t code);
+ 	uint32_t get_code();
++	uint32_t get_msg_code() const { return pyramid_hidden ? 0 : data.code; }
++	//Bilel&&Yugi (patch 06): a hidden Pyramid card sitting in the banished list is NOT a banished card for card effects
++	bool is_pyramid_banished() const { return pyramid_hidden && current.location == LOCATION_REMOVED; }
+ 	uint32_t get_another_code();
+ 	void get_summon_code(std::set<uint32_t>& codes, card* scard = nullptr, uint64_t sumtype = 0, uint8_t playerid = 2);
+ 	void get_set_card(std::set<uint16_t>& setcodes);
+@@ -358,6 +367,8 @@ public:
+ 	int32_t is_control_can_be_changed(int32_t ignore_mzone, uint32_t zone);
+ 	int32_t is_capable_be_battle_target(card* pcard);
+ 	int32_t is_capable_be_effect_target(effect* peffect, uint8_t playerid);
++	//BILEL&&YUGI Stage B (Bilel 2026-11-28): a FACE-DOWN monster in a vexed monster zone cannot be Fusion / Synchro / Xyz / Link / Ritual / Summa material (it can be Tributed); it must be manifested first
++	bool is_vex_facedown() const { return current.location == LOCATION_MZONE && current.sequence >= 7 && (current.position & POS_FACEDOWN); }
+ 	int32_t is_can_be_fusion_material(card* fcard, uint64_t summon_type, uint8_t playerid);
+ 	int32_t is_can_be_synchro_material(card* scard, uint8_t playerid, card* tuner = nullptr);
+ 	int32_t is_can_be_ritual_material(card* scard, uint8_t playerid);
+@@ -379,6 +390,7 @@ public:
+ #define SUMMON_TYPE_XYZ      0x49000000
+ #define SUMMON_TYPE_PENDULUM 0x4a000000
+ #define SUMMON_TYPE_LINK     0x4c000000
++#define SUMMON_TYPE_SUMMA    0x40100000 /* SUMMA: custom (Bilel&&Yugi); SPECIAL + bit 20, no overlap with the 0x4?000000 types */
+ //Counter
+ #define COUNTER_WITHOUT_PERMIT 0x1000
+ #define COUNTER_NEED_ENABLE    0x2000
+diff --git a/effect.cpp b/effect.cpp
+index 7b316c3..8f1cbcd 100644
+--- a/effect.cpp
++++ b/effect.cpp
+@@ -155,6 +155,7 @@ int32_t effect::is_activateable(uint8_t playerid, const tevent& e, int32_t negle
+ 				return FALSE;
+ 			if(!(handler->data.type & TYPE_COUNTER)) {
+ 				if((code < 1132 || code > 1149) && pduel->game_field->infos.phase == PHASE_DAMAGE && !is_flag(EFFECT_FLAG_DAMAGE_STEP)
++					&& !(code == EVENT_BE_BATTLE_TARGET && pduel->game_field->core.vex_late_trigger)
+ 					&& !pduel->game_field->get_cteffect(this, playerid, FALSE))
+ 					return FALSE;
+ 				if((code < 1134 || code > 1136) && pduel->game_field->infos.phase == PHASE_DAMAGE_CAL && !is_flag(EFFECT_FLAG_DAMAGE_CAL)
+@@ -214,6 +215,22 @@ int32_t effect::is_activateable(uint8_t playerid, const tevent& e, int32_t negle
+ 				if((handler->data.type & TYPE_SPELL) && (handler->data.type & TYPE_QUICKPLAY || handler->is_affected_by_effect(EFFECT_BECOME_QUICK)) && handler->get_status(STATUS_SET_TURN))
+ 					ecode = EFFECT_QP_ACT_IN_SET_TURN;
+ 			}
++			//BILEL&&YUGI Stage B: a vex-set Spell/Trap cannot use the "activate the turn it was Set" exceptions
++			if((ecode == EFFECT_TRAP_ACT_IN_SET_TURN || ecode == EFFECT_QP_ACT_IN_SET_TURN) && handler->bilel_vex_placed) {
++				//...unless a designated effect (a Leader, EFFECT_VEX_ACT_IN_SET_TURN) allows it: then the set-turn rule is lifted for this card
++				bool vex_ok = false;
++				effect_set vset;
++				handler->filter_effect(EFFECT_VEX_ACT_IN_SET_TURN, &vset);
++				for(const auto& peff : vset) {
++					if(peff->check_count_limit(playerid)) {
++						vex_ok = true;
++						break;
++					}
++				}
++				if(!vex_ok)
++					return FALSE;
++				ecode = 0;
++			}
+ 			if(ecode) {
+ 				bool available = false;
+ 				effect_set eset;
+@@ -244,7 +261,8 @@ int32_t effect::is_activateable(uint8_t playerid, const tevent& e, int32_t negle
+ 					return FALSE;
+ 			}
+ 			if(!(type & (EFFECT_TYPE_FLIP | EFFECT_TYPE_TRIGGER_F)) && !((type & EFFECT_TYPE_TRIGGER_O) && (type & EFFECT_TYPE_SINGLE))) {
+-				if((code < 1132 || code > 1149) && pduel->game_field->infos.phase == PHASE_DAMAGE && !is_flag(EFFECT_FLAG_DAMAGE_STEP))
++				if((code < 1132 || code > 1149) && pduel->game_field->infos.phase == PHASE_DAMAGE && !is_flag(EFFECT_FLAG_DAMAGE_STEP)
++					&& !(code == EVENT_BE_BATTLE_TARGET && pduel->game_field->core.vex_late_trigger))
+ 					return FALSE;
+ 				if((code < 1134 || code > 1136) && pduel->game_field->infos.phase == PHASE_DAMAGE_CAL && !is_flag(EFFECT_FLAG_DAMAGE_CAL))
+ 					return FALSE;
+@@ -784,6 +802,8 @@ uint8_t effect::get_handler_player() {
+ int32_t effect::in_range(card* pcard) {
+ 	if(type & EFFECT_TYPE_XMATERIAL)
+ 		return handler->overlay_target ? TRUE : FALSE;
++	if(pcard->is_pyramid_banished())  //patch 06: the effects of a Pyramid card do not apply from the banished zone
++		return FALSE;
+ 	auto real_range = range;
+ 	if((range & (LOCATION_MMZONE | LOCATION_EMZONE))) {
+ 		real_range &= ~(LOCATION_MMZONE | LOCATION_EMZONE);
+diff --git a/effect_constants.h b/effect_constants.h
+index 87f3bcb..aa65da7 100644
+--- a/effect_constants.h
++++ b/effect_constants.h
+@@ -447,6 +447,9 @@ inline effect_flag operator|(effect_flag flag1, effect_flag flag2)
+ #define EVENT_REMOVE_COUNTER        0x20000
+ #define EVENT_CUSTOM                0x10000000
+ 
++//BILEL&&YUGI Stage B: an effect with this code on a vex-set Spell/Trap lets it be activated in the turn of its vex-set (Leader hook, Gemini item 7)
++#define EFFECT_VEX_ACT_IN_SET_TURN          0x0b1e0001
++
+ #define DOUBLE_DAMAGE				0x80000000
+ #define HALF_DAMAGE					0x80000001
+ #endif /* EFFECT_CONSTANTS_H_ */
+diff --git a/field.cpp b/field.cpp
+index 602ed6d..1632ba1 100644
+--- a/field.cpp
++++ b/field.cpp
+@@ -79,7 +79,9 @@ void field::reload_field_info() {
+ 	message->write<uint32_t>(core.duel_options);
+ 	for(int32_t playerid = 0; playerid < 2; ++playerid) {
+ 		message->write<uint32_t>(player[playerid].lp);
+-		for(auto& pcard : player[playerid].list_mzone) {
++		//BILEL&&YUGI Stage B: this message keeps the old wire format (7 + 8 zones); the vexed zones (list indexes 7-11 and 8-12) are NOT written here
++		for(size_t zi = 0; zi < 7; ++zi) {
++			auto* pcard = player[playerid].list_mzone[zi];
+ 			if(pcard) {
+ 				message->write<uint8_t>(1);
+ 				message->write<uint8_t>(pcard->current.position);
+@@ -88,7 +90,8 @@ void field::reload_field_info() {
+ 				message->write<uint8_t>(0);
+ 			}
+ 		}
+-		for(auto& pcard : player[playerid].list_szone) {
++		for(size_t zi = 0; zi < 8; ++zi) {
++			auto* pcard = player[playerid].list_szone[zi];
+ 			if(pcard) {
+ 				message->write<uint8_t>(1);
+ 				message->write<uint8_t>(pcard->current.position);
+@@ -200,10 +203,16 @@ void field::add_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t se
+ 	pcard->turnid = infos.turn_id;
+ 	if(check_unique_onfield(pcard, pcard->current.controler, pcard->current.location))
+ 		pcard->unique_fieldid = UINT_MAX;
+-	if (location == LOCATION_MZONE)
++	if (location == LOCATION_MZONE && sequence < 7)
+ 		player[playerid].used_location |= 1 << sequence;
+-	if (location == LOCATION_SZONE)
++	if (location == LOCATION_SZONE && sequence < 8)
+ 		player[playerid].used_location |= 256 << sequence;
++	//BILEL&&YUGI Stage B: a Spell/Trap placed in a vexed S/T zone (sequence 8-12) is "vex-set": it counts as placed this turn (cannot be activated
++	//during this turn) and the "activate the turn it was Set" exceptions do not apply to it (effect.cpp)
++	if (location == LOCATION_SZONE && sequence >= 8) {
++		pcard->set_status(STATUS_SET_TURN, TRUE);
++		pcard->bilel_vex_placed = true;
++	}
+ }
+ void field::remove_card(card* pcard) {
+ 	if (pcard->current.controler == PLAYER_NONE || pcard->current.location == 0)
+@@ -242,9 +251,9 @@ void field::remove_card(card* pcard) {
+ 		break;
+ 	}
+ 	pcard->cancel_field_effect();
+-	if (pcard->current.location == LOCATION_MZONE)
++	if (pcard->current.location == LOCATION_MZONE && pcard->current.sequence < 7)
+ 		player[playerid].used_location &= ~(1 << pcard->current.sequence);
+-	if (pcard->current.location == LOCATION_SZONE)
++	if (pcard->current.location == LOCATION_SZONE && pcard->current.sequence < 8)
+ 		player[playerid].used_location &= ~(256 << pcard->current.sequence);
+ 	if(core.current_chain.size() > 0)
+ 		core.just_sent_cards.insert(pcard);
+@@ -278,7 +287,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 			if (pcard->current.location == LOCATION_DECK) {
+ 				if(preplayer == playerid) {
+ 					auto message = pduel->new_message(MSG_MOVE);
+-					message->write<uint32_t>(pcard->data.code);
++					message->write<uint32_t>(pcard->get_msg_code());
+ 					message->write(pcard->get_info_location());
+ 					player[preplayer].list_main.erase(player[preplayer].list_main.begin() + pcard->current.sequence);
+ 					if (sequence == 0) {		//deck top
+@@ -311,7 +320,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 				duel::duel_message* message = nullptr;
+ 				if(preplayer == playerid) {
+ 					message = pduel->new_message(MSG_MOVE);
+-					message->write<uint32_t>(pcard->data.code);
++					message->write<uint32_t>(pcard->get_msg_code());
+ 					message->write(pcard->get_info_location());
+ 				}
+ 				if(core.current_chain.size() > 0)
+@@ -323,16 +332,16 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 				pcard->previous.pzone = pcard->current.pzone;
+ 				if (location == LOCATION_MZONE) {
+ 					player[preplayer].list_mzone[presequence] = nullptr;
+-					player[preplayer].used_location &= ~(1 << presequence);
++					if(presequence < 7) player[preplayer].used_location &= ~(1 << presequence);
+ 					player[playerid].list_mzone[sequence] = pcard;
+-					player[playerid].used_location |= 1 << sequence;
++					if(sequence < 7) player[playerid].used_location |= 1 << sequence;
+ 					pcard->current.controler = playerid;
+ 					pcard->current.sequence = sequence;
+ 				} else {
+ 					player[preplayer].list_szone[presequence] = nullptr;
+-					player[preplayer].used_location &= ~(256 << presequence);
++					if(presequence < 8) player[preplayer].used_location &= ~(256 << presequence);
+ 					player[playerid].list_szone[sequence] = pcard;
+-					player[playerid].used_location |= 256 << sequence;
++					if(sequence < 8) player[playerid].used_location |= 256 << sequence;
+ 					pcard->current.controler = playerid;
+ 					pcard->current.sequence = sequence;
+ 				}
+@@ -354,7 +363,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 					if(pcard->current.sequence == player[pcard->current.controler].list_grave.size() - 1)
+ 						return false;
+ 					auto message = pduel->new_message(MSG_MOVE);
+-					message->write<uint32_t>(pcard->data.code);
++					message->write<uint32_t>(pcard->get_msg_code());
+ 					message->write(pcard->get_info_location());
+ 					player[pcard->current.controler].list_grave.erase(player[pcard->current.controler].list_grave.begin() + pcard->current.sequence);
+ 					player[pcard->current.controler].list_grave.push_back(pcard);
+@@ -365,7 +374,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 					if(pcard->current.sequence == player[pcard->current.controler].list_remove.size() - 1)
+ 						return false;
+ 					auto message = pduel->new_message(MSG_MOVE);
+-					message->write<uint32_t>(pcard->data.code);
++					message->write<uint32_t>(pcard->get_msg_code());
+ 					message->write(pcard->get_info_location());
+ 					player[pcard->current.controler].list_remove.erase(player[pcard->current.controler].list_remove.begin() + pcard->current.sequence);
+ 					player[pcard->current.controler].list_remove.push_back(pcard);
+@@ -374,7 +383,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ 					message->write<uint32_t>(pcard->current.reason);
+ 				} else {
+ 					auto message = pduel->new_message(MSG_MOVE);
+-					message->write<uint32_t>(pcard->data.code);
++					message->write<uint32_t>(pcard->get_msg_code());
+ 					message->write(pcard->get_info_location());
+ 					player[pcard->current.controler].list_extra.erase(player[pcard->current.controler].list_extra.begin() + pcard->current.sequence);
+ 					player[pcard->current.controler].list_extra.push_back(pcard);
+@@ -401,6 +410,7 @@ bool field::move_card(uint8_t playerid, card* pcard, uint8_t location, uint8_t s
+ void field::swap_card(card* pcard1, card* pcard2, uint8_t new_sequence1, uint8_t new_sequence2) {
+ 	uint8_t p1 = pcard1->current.controler, p2 = pcard2->current.controler;
+ 	uint8_t l1 = pcard1->current.location, l2 = pcard2->current.location;
++	//BILEL&&YUGI Stage B: vexed zones (mzone 7-11, szone 8-12) are outside the used_location mask: guarded below
+ 	uint8_t s1 = pcard1->current.sequence, s2 = pcard2->current.sequence;
+ 	loc_info info1 = pcard1->get_info_location(), info2 = pcard2->get_info_location();
+ 	if(!(l1 & LOCATION_ONFIELD) || !(l2 & LOCATION_ONFIELD))
+@@ -437,22 +447,22 @@ void field::swap_card(card* pcard1, card* pcard2, uint8_t new_sequence1, uint8_t
+ 		}
+ 		if(l1 == LOCATION_MZONE) {
+ 			player[p1].list_mzone[s1] = nullptr;
+-			player[p1].used_location &= ~(1 << s1);
++			if(s1 < 7) player[p1].used_location &= ~(1 << s1);
+ 			player[p2].list_mzone[s2] = nullptr;
+-			player[p2].used_location &= ~(1 << s2);
++			if(s2 < 7) player[p2].used_location &= ~(1 << s2);
+ 			player[p2].list_mzone[new_sequence2] = pcard1;
+-			player[p2].used_location |= 1 << new_sequence2;
++			if(new_sequence2 < 7) player[p2].used_location |= 1 << new_sequence2;
+ 			player[p1].list_mzone[new_sequence1] = pcard2;
+-			player[p1].used_location |= 1 << new_sequence1;
++			if(new_sequence1 < 7) player[p1].used_location |= 1 << new_sequence1;
+ 		} else if(l1 == LOCATION_SZONE) {
+ 			player[p1].list_szone[s1] = nullptr;
+-			player[p1].used_location &= ~(256 << s1);
++			if(s1 < 8) player[p1].used_location &= ~(256 << s1);
+ 			player[p2].list_szone[s2] = nullptr;
+-			player[p2].used_location &= ~(256 << s2);
++			if(s2 < 8) player[p2].used_location &= ~(256 << s2);
+ 			player[p2].list_szone[new_sequence2] = pcard1;
+-			player[p2].used_location |= 256 << new_sequence2;
++			if(new_sequence2 < 8) player[p2].used_location |= 256 << new_sequence2;
+ 			player[p1].list_szone[new_sequence1] = pcard2;
+-			player[p1].used_location |= 256 << new_sequence1;
++			if(new_sequence1 < 8) player[p1].used_location |= 256 << new_sequence1;
+ 		}
+ 	} else {
+ 		remove_card(pcard1);
+@@ -468,23 +478,23 @@ void field::swap_card(card* pcard1, card* pcard2, uint8_t new_sequence1, uint8_t
+ 		message->write(info2);
+ 	} else if(s1 == new_sequence1) {
+ 		auto message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(pcard1->data.code);
++		message->write<uint32_t>(pcard1->get_msg_code());
+ 		message->write(info1);
+ 		message->write(pcard1->get_info_location());
+ 		message->write<uint32_t>(0);
+ 		message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(pcard2->data.code);
++		message->write<uint32_t>(pcard2->get_msg_code());
+ 		message->write(info2);
+ 		message->write(pcard2->get_info_location());
+ 		message->write<uint32_t>(0);
+ 	} else {
+ 		auto message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(pcard2->data.code);
++		message->write<uint32_t>(pcard2->get_msg_code());
+ 		message->write(info2);
+ 		message->write(pcard2->get_info_location());
+ 		message->write<uint32_t>(0);
+ 		message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(pcard1->data.code);
++		message->write<uint32_t>(pcard1->get_msg_code());
+ 		message->write(info1);
+ 		message->write(pcard1->get_info_location());
+ 		message->write<uint32_t>(0);
+@@ -579,8 +589,12 @@ card* field::get_field_card(uint32_t playerid, uint32_t location, uint32_t seque
+ 		return nullptr;
+ 	}
+ 	case LOCATION_REMOVED: {
+-		if(sequence < player[playerid].list_remove.size())
+-			return player[playerid].list_remove[sequence];
++		if(sequence < player[playerid].list_remove.size()) {
++			card* pcard = player[playerid].list_remove[sequence];
++			if(pcard && pcard->is_pyramid_banished())  //patch 06: a Pyramid card is not a banished card (real sequence kept)
++				return nullptr;
++			return pcard;
++		}
+ 		return nullptr;
+ 	}
+ 	case LOCATION_EXTRA: {
+@@ -607,9 +621,9 @@ int32_t field::is_field_location_valid(uint32_t location, uint32_t sequence) {
+ 	if((location & LOCATION_ONFIELD) == 0)
+ 		return TRUE;
+ 	if(location == LOCATION_MZONE) {
+-		return sequence < 7;
++		return sequence < 12;
+ 	} else if(location == LOCATION_SZONE) {
+-		return sequence < 8;
++		return sequence < 13;
+ 	} else if(location == LOCATION_FZONE) {
+ 		return sequence < 2;
+ 	} else if(location == LOCATION_PZONE) {
+@@ -632,6 +646,11 @@ int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_
+ 		location = LOCATION_SZONE;
+ 		sequence += 1 * is_flag(DUEL_3_COLUMNS_FIELD);
+ 	}
++	//BILEL&&YUGI Stage B: the vexed zones are outside the used_location mask (it has no room): free = no card in the list
++	if(location == LOCATION_MZONE && sequence >= 7)
++		return sequence < 12 && !player[playerid].list_mzone[sequence];
++	if(location == LOCATION_SZONE && sequence >= 8)
++		return sequence < 13 && !player[playerid].list_szone[sequence];
+ 	if (location == LOCATION_MZONE) {
+ 		if(flag & (0x1u << sequence))
+ 			return FALSE;
+@@ -1271,8 +1290,8 @@ uint8_t field::get_pzone_index(uint8_t seq, uint8_t p) const {
+ }
+ uint32_t field::get_extra_deck_types() const {
+ 	if(is_flag(DUEL_EXTRA_DECK_RITUAL))
+-		return TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_RITUAL;
+-	return TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK;
++		return TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_SUMMA | TYPE_RITUAL;
++	return TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_SUMMA;
+ }
+ void field::add_effect(effect* peffect, uint8_t owner_player) {
+ 	if (!peffect->handler) {
+@@ -1521,7 +1540,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
+ 	}
+ 	for(auto& cvit : cvec) {
+ 		for(auto& pcard : *cvit) {
+-			if(pcard && peffect->is_target(pcard))
++			if(pcard && !pcard->is_pyramid_banished() && peffect->is_target(pcard))
+ 				cset->insert(pcard);
+ 		}
+ 	}
+@@ -1554,7 +1573,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
+ 	}
+ 	for(auto& cvit : cvec) {
+ 		for(auto& pcard : *cvit) {
+-			if(pcard && peffect->is_fit_target_function(pcard))
++			if(pcard && !pcard->is_pyramid_banished() && peffect->is_fit_target_function(pcard))
+ 				cset->insert(pcard);
+ 		}
+ 	}
+@@ -1574,7 +1593,7 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
+ 		return FALSE;
+ 	int32_t count = 0;
+ 	auto checkc = [&](auto* pcard, bool(*extrafil)(card* pcard)=nullptr)->bool {
+-		if(pcard && (!extrafil || extrafil(pcard))
++		if(pcard && !pcard->is_pyramid_banished() && (!extrafil || extrafil(pcard))
+ 		   && pcard != pexception && !(pexgroup && pexgroup->has_card(pcard))
+ 		   && (!findex || pduel->lua->check_matching(pcard, findex, extraargs))
+ 		   && (!is_target || pcard->is_capable_be_effect_target(core.reason_effect, core.reason_player))) {
+@@ -1764,9 +1783,13 @@ int32_t field::filter_field_card(uint8_t self, uint32_t location1, uint32_t loca
+ 			count += player[self].list_grave.size();
+ 		}
+ 		if(location & LOCATION_REMOVED) {
+-			if(pgroup)
+-				pgroup->container.insert(player[self].list_remove.rbegin(), player[self].list_remove.rend());
+-			count += player[self].list_remove.size();
++			for(auto it = player[self].list_remove.rbegin(); it != player[self].list_remove.rend(); ++it) {
++				if((*it)->is_pyramid_banished())  //patch 06: Pyramid cards are not banished cards
++					continue;
++				if(pgroup)
++					pgroup->container.insert(*it);
++				++count;
++			}
+ 		}
+ 	}
+ 	return static_cast<int32_t>(count);
+diff --git a/field.h b/field.h
+index 3a573c2..90a2165 100644
+--- a/field.h
++++ b/field.h
+@@ -104,8 +104,8 @@ struct player_info {
+ 	player_info(const OCG_Player& team) :
+ 		lp(team.startingLP), start_lp(team.startingLP),
+ 		start_count(team.startingDrawCount), draw_count(team.drawCountPerTurn) {
+-		list_mzone.resize(7, nullptr);
+-		list_szone.resize(8, nullptr);
++		list_mzone.resize(12, nullptr);  //BILEL&&YUGI Stage B: 7 normal zones + 5 vexed monster zones (sequences 7-11)
++		list_szone.resize(13, nullptr);  //BILEL&&YUGI Stage B: 8 normal zones + 5 vexed Spell/Trap zones (sequences 8-12)
+ 		list_main.reserve(45);
+ 		list_hand.reserve(10);
+ 		list_grave.reserve(30);
+@@ -230,6 +230,29 @@ struct processor {
+ 	event_list point_event;
+ 	event_list instant_event;
+ 	event_list queue_event;
++	uint32_t vex_raised{ 0 }; //patch 10 v3
++	uint32_t vex_mark{ 0 }; //patch 10 v3
++	//patch 10 v5 (Bilel&&Yugi ability moments loop, see DOCS_Spec_AbilityMoments-Loop_v1)
++	uint32_t vex_epoch{ 0 };        // +1 for every raised event except the Vex window / no-more events
++	uint32_t vex_asked[2]{ 0, 0 };  // epoch at which each player was last offered abilities
++	uint32_t vex_nomore[2]{ 0, 0 }; // phase key + 1 when the player chose "no more abilities this phase"
++	uint32_t vex_chains{ 0 };       // +1 every time a chain starts to resolve
++	uint32_t vex_start_key{ 0 };    // phase key + 1 of the last Main Phase start window
++	bool vex_in_round{ false };     // a VexRound is running (no nested rounds)
++	bool vex_decl{ false };         // patch 13: attack declared, Vex step not reached: no ability window (cards only)
++	bool vex_in_attack{ false };    // patch 13: from the declaration until that attack is finished (no Vex Attack)
++	bool vex_block_used{ false };   // patch 13: the target was redirected in a Vex step of this attack (r bit3 = 8)
++	bool vex_in_step{ false };      // patch 13: the Vex step is running (abilities only)
++	bool vex_skip_round{ false };   // patch 15: no second card round after a Vex Attack stopped by a chain
++	bool vex_late_trigger{ false }; // patch 13: a Block's "attacked" trigger may activate at the start of the Damage Step
++	bool vex_used_last{ false };
++	bool set_vex_attack{ false };       //patch 12b: Duel.VexAttack was called in the window being answered
++	card* vex_attacker{ nullptr };
++	card* vex_attack_target{ nullptr };
++	bool vex_attack_running{ false };   // patch 12b: a Vex Attack is running (infos.turn_player / infos.phase are NOT the real ones)
++	uint16_t vex_real_phase{ 0 };
++	uint8_t vex_real_tp{ 0 };
++	uint32_t vex_key_override{ 0 };     // phase key + 1 of the REAL phase while a Vex Attack runs    // the last VexRound finished with at least one ability used
+ 	event_list delayed_activate_event;
+ 	event_list full_event;
+ 	event_list used_event;
+@@ -436,6 +459,8 @@ public:
+ 	int32_t get_tofield_count(card* pcard, uint8_t playerid, uint8_t location, uint32_t uplayer, LOCATION_REASON reason, uint32_t zone = 0xff, uint32_t* list = nullptr);
+ 	int32_t get_useable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone = 0xff, uint32_t* list = nullptr);
+ 	int32_t get_spsummonable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone = 0xff, uint32_t* list = nullptr);
++	//BILEL&&YUGI Stage B: index 0-4 of the vexed zone requested by Duel.MoveToVexZone for the next move_to_field (0xff = none)
++	uint8_t vex_zone_request{ 0xff };
+ 	int32_t get_mzone_limit(uint8_t playerid, uint8_t uplayer, LOCATION_REASON reason);
+ 	int32_t get_szone_limit(uint8_t playerid, uint8_t uplayer, LOCATION_REASON reason);
+ 	int32_t get_forced_zones(card* pcard, uint8_t playerid, uint8_t location, uint32_t uplayer, LOCATION_REASON reason);
+@@ -574,6 +599,7 @@ public:
+ 	int32_t check_event_c(effect* peffect, uint8_t playerid, int32_t neglect_con, int32_t neglect_cost, int32_t copy_info, tevent* pe = nullptr);
+ 	int32_t check_hint_timing(effect* peffect);
+ 	int32_t process_instant_event();
++	void process_pyramid_claim_event(card_set event_cards, effect* reason_effect, uint32_t reason, uint8_t reason_player);  //patch 08
+ 	int32_t process_single_event();
+ 	int32_t process_single_event(effect* peffect, const tevent& e, chain_list& tp, chain_list& ntp);
+ 	void calculate_battle_damage(effect** pdamchange, card** preason_card, std::array<bool, 2>* battle_destroyed);
+@@ -589,10 +615,16 @@ public:
+ 	bool process(Processors::ExecuteTarget& arg);
+ 	bool process(Processors::PhaseEvent& arg);
+ 	bool process(Processors::PointEvent& arg);
++	bool process(Processors::VexRound& arg);
++	uint32_t vex_phase_key();
++	bool vex_may_ask(uint8_t p, bool last_call);
++	bool vex_listening() const { return effects.continuous_effect.count(0x45a4e902u) != 0; } // patch 15: the Vex rules are in this duel
++	void vex_count_event(uint32_t code, uint8_t event_player);
+ 	bool process(Processors::QuickEffect& arg);
+ 	bool process(Processors::IdleCommand& arg);
+ 	bool process(Processors::BattleCommand& arg);
+ 	bool process(Processors::ForcedBattle& arg);
++	bool process(Processors::VexAttack& arg);
+ 	bool process(Processors::DamageStep& arg);
+ 	bool process(Processors::Turn& arg);
+ 
+diff --git a/libcard.cpp b/libcard.cpp
+index 0aff505..cf29f42 100644
+--- a/libcard.cpp
++++ b/libcard.cpp
+@@ -1577,6 +1577,24 @@ LUA_FUNCTION(IsAttackPos) {
+ 	lua_pushboolean(L, self->is_position(POS_ATTACK));
+ 	return 1;
+ }
++//Bilel&&Yugi: hide / show the face of a card to every player (Pyramid Stack)
++LUA_FUNCTION(SetPyramidHidden) {
++	check_param_count(L, 2);
++	const bool hide = lua_toboolean(L, 2) != 0;
++	//patch 06: remember that a card leaving the Pyramid (flag cleared while still banished) must not raise "leaves the banished zone" triggers
++	if(hide)
++		self->pyramid_release = false;
++	else if(lua_toboolean(L, 3) != 0) //plain: a normal effect takes the card out (triggers and redirects apply)
++		self->pyramid_release = false;
++	else if(self->pyramid_hidden && self->current.location == LOCATION_REMOVED)
++		self->pyramid_release = true;
++	self->pyramid_hidden = hide;
++	return 0;
++}
++LUA_FUNCTION(IsPyramidHidden) {
++	lua_pushboolean(L, self->pyramid_hidden);
++	return 1;
++}
+ LUA_FUNCTION(IsFacedown) {
+ 	lua_pushboolean(L, self->is_position(POS_FACEDOWN));
+ 	return 1;
+diff --git a/libduel.cpp b/libduel.cpp
+index 27c0e7b..23c32a3 100644
+--- a/libduel.cpp
++++ b/libduel.cpp
+@@ -657,6 +657,15 @@ LUA_STATIC_FUNCTION(Release) {
+ 		return 1;
+ 	});
+ }
++//BILEL&&YUGI: when set to true, Duel.MoveToField does not ask the player to choose the zone if the zone mask holds a single zone
++//(needed because the script wrapper of MoveToField only forwards 7 parameters)
++static bool g_bilel_skip_zone_confirm = false;
++LUA_STATIC_FUNCTION(SetSkipZoneConfirm) {
++	check_param_count(L, 1);
++	g_bilel_skip_zone_confirm = lua_get<bool>(L, 1);
++	return 0;
++}
++
+ LUA_STATIC_FUNCTION(MoveToField) {
+ 	check_action_permission(L);
+ 	check_param_count(L, 6);
+@@ -669,14 +678,48 @@ LUA_STATIC_FUNCTION(MoveToField) {
+ 	auto positions = lua_get<uint8_t>(L, 5);
+ 	auto enable = lua_get<bool>(L, 6);
+ 	auto zone = lua_get<uint32_t, 0xff>(L, 7);
++	//BILEL&&YUGI: optional 8th parameter: when true and the zone mask has a single zone, do not ask the player to choose it
++	auto skip_zone_confirm = lua_get<bool, false>(L, 8) || g_bilel_skip_zone_confirm;
+ 	pcard->enable_field_effect(false);
+ 	pduel->game_field->adjust_instant();
+-	pduel->game_field->move_to_field(pcard, move_player, playerid, destination, positions, enable, 0, zone);
++	pduel->game_field->move_to_field(pcard, move_player, playerid, destination, positions, enable, 0, zone, false, LOCATION_REASON::NONE, !skip_zone_confirm);
+ 	return yieldk({
+ 		lua_pushboolean(L, pduel->game_field->returns.at<int32_t>(0));
+ 		return 1;
+ 	});
+ }
++//BILEL&&YUGI Stage B: Duel.MoveToVexZone(card, move_player, playerid, location, positions, enable, vexindex 0-4)
++//moves the card to vexed monster zone 7+index (LOCATION_MZONE) or vexed Spell/Trap zone 8+index (LOCATION_SZONE) of playerid; no zone prompt.
++//Returns false when the vexed zone is not free.
++LUA_STATIC_FUNCTION(MoveToVexZone) {
++	check_action_permission(L);
++	check_param_count(L, 7);
++	auto pcard = lua_get<card*, true>(L, 1);
++	auto move_player = lua_get<uint8_t>(L, 2);
++	auto playerid = lua_get<uint8_t>(L, 3);
++	if(playerid != 0 && playerid != 1)
++		return 0;
++	auto destination = lua_get<uint16_t>(L, 4);
++	auto positions = lua_get<uint8_t>(L, 5);
++	auto enable = lua_get<bool>(L, 6);
++	auto index = lua_get<uint8_t>(L, 7);
++	if((destination != LOCATION_MZONE && destination != LOCATION_SZONE) || index > 4)
++		return 0;
++	//Bilel 2026-11-28: Extra Deck monsters are never placed in the vexed zones (they go to the Extra Monster Zone or a main monster zone)
++	if(pcard->data.type & (TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_SUMMA)) {
++		lua_pushboolean(L, false);
++		return 1;
++	}
++	pcard->enable_field_effect(false);
++	pduel->game_field->adjust_instant();
++	pduel->game_field->vex_zone_request = index;
++	pduel->game_field->move_to_field(pcard, move_player, playerid, destination, positions, enable, 0, 0xff, false, LOCATION_REASON::NONE, false);
++	return yieldk({
++		pduel->game_field->vex_zone_request = 0xff;
++		lua_pushboolean(L, pduel->game_field->returns.at<int32_t>(0));
++		return 1;
++	});
++}
+ LUA_STATIC_FUNCTION(ReturnToField) {
+ 	check_action_permission(L);
+ 	check_param_count(L, 1);
+@@ -765,6 +808,10 @@ LUA_STATIC_FUNCTION(SwapSequence) {
+ 	auto pcard2 = lua_get<card*, true>(L, 2);
+ 	uint8_t player = pcard1->current.controler;
+ 	uint8_t location = pcard1->current.location;
++	//Bilel 2026-11-28: an Extra Deck monster cannot be swapped into a vexed monster zone (sequence 7-11)
++	auto is_extra_type = [](card* c) { return (c->data.type & (TYPE_FUSION | TYPE_SYNCHRO | TYPE_XYZ | TYPE_LINK | TYPE_SUMMA)) != 0; };
++	if(location == LOCATION_MZONE && ((is_extra_type(pcard1) && pcard2->current.sequence >= 7) || (is_extra_type(pcard2) && pcard1->current.sequence >= 7)))
++		return 0;
+ 	if(pcard2->current.controler == player
+ 		&& (location == LOCATION_MZONE || location == LOCATION_SZONE) && pcard2->current.location == location
+ 		&& pcard1->is_affect_by_effect(pduel->game_field->core.reason_effect)
+@@ -1480,6 +1527,8 @@ LUA_STATIC_FUNCTION(ChangeAttackTarget) {
+ 	pduel->game_field->get_attack_target(attacker, &cv, pduel->game_field->core.chain_attack);
+ 	if(((target && std::find(cv.begin(), cv.end(), target) != cv.end()) || ignore) ||
+ 		(!target && !attacker->is_affected_by_effect(EFFECT_CANNOT_DIRECT_ATTACK))) {
++		if(pduel->game_field->core.vex_in_step)
++			pduel->game_field->core.vex_block_used = true; //patch 13
+ 		pduel->game_field->core.attack_target = target;
+ 		pduel->game_field->core.attack_rollback = false;
+ 		pduel->game_field->core.opp_mzone.clear();
+@@ -1515,6 +1564,42 @@ LUA_STATIC_FUNCTION(AttackCostPaid) {
+ 	pduel->game_field->core.attack_cost_paid = paid;
+ 	return 0;
+ }
++//patch 12b (Bilel&&Yugi): Vex Attack = a sudden attack in ANY phase, only on the OPPONENT'S turn (the attacker's controller is not the turn player).
++//Duel.VexAttack(attacker, target_or_nil) -> bool. Call it from the Vex ability window; the attack runs right after the window handler returns.
++LUA_STATIC_FUNCTION(VexAttack) {
++	check_param_count(L, 2);
++	auto attacker = lua_get<card*, true>(L, 1);
++	auto attack_target = lua_get<card*>(L, 2);
++	auto pf = pduel->game_field;
++	uint8_t ctrl = attacker->current.controler;
++	//Bilel 2026-12-13: NO direct Vex Attack, a Vex Attack always has a target monster
++	if(!attack_target || pf->core.set_vex_attack || pf->core.vex_in_round == false || attacker->current.location != LOCATION_MZONE || ctrl == pf->infos.turn_player
++		|| (pf->infos.phase & (PHASE_DAMAGE | PHASE_DAMAGE_CAL)) || pf->core.vex_in_attack || pf->core.vex_attack_running) {
++		lua_pushboolean(L, 0);
++		return 1;
++	}
++	bool ok = false;
++	uint8_t saved_tp = pf->infos.turn_player;
++	pf->infos.turn_player = ctrl;
++	if(attacker->is_capable_attack_announce(ctrl)) {
++		card_vector cv;
++		//patch 13: the monster that attacked last is a legal target; earlier attacks of this monster do not count
++		card* saved_attacker = std::exchange(pf->core.attacker, nullptr);
++		auto saved_count = std::exchange(attacker->announce_count, 0);
++		pf->get_attack_target(attacker, &cv);
++		pf->core.attacker = saved_attacker;
++		attacker->announce_count = saved_count;
++		ok = std::find(cv.begin(), cv.end(), attack_target) != cv.end();
++	}
++	pf->infos.turn_player = saved_tp;
++	if(ok) {
++		pf->core.set_vex_attack = true;
++		pf->core.vex_attacker = attacker;
++		pf->core.vex_attack_target = attack_target;
++	}
++	lua_pushboolean(L, ok ? 1 : 0);
++	return 1;
++}
+ LUA_STATIC_FUNCTION(ForceAttack) {
+ 	check_action_permission(L);
+ 	check_param_count(L, 2);
+@@ -2054,6 +2139,22 @@ LUA_STATIC_FUNCTION(GetFirstTarget) {
+ 		interpreter::pushobject(L, pcard);
+ 	return static_cast<int32_t>(cset.size());
+ }
++//Bilel&&Yugi: switch on the Pyramid Phase for this duel (called by the Pyramid rule script)
++LUA_STATIC_FUNCTION(EnablePyramidPhase) {
++	pduel->game_field->core.duel_options |= DUEL_PYRAMID_PHASE;
++	return 0;
++}
++//patch 12b: the REAL phase / turn player, also while a Vex Attack runs (then Duel.GetCurrentPhase() = Battle Step and Duel.GetTurnPlayer() = the attacker's controller)
++LUA_STATIC_FUNCTION(GetRealPhase) {
++	auto pf = pduel->game_field;
++	lua_pushinteger(L, pf->core.vex_attack_running ? pf->core.vex_real_phase : pf->infos.phase);
++	return 1;
++}
++LUA_STATIC_FUNCTION(GetRealTurnPlayer) {
++	auto pf = pduel->game_field;
++	lua_pushinteger(L, pf->core.vex_attack_running ? pf->core.vex_real_tp : pf->infos.turn_player);
++	return 1;
++}
+ LUA_STATIC_FUNCTION(GetCurrentPhase) {
+ 	lua_pushinteger(L, pduel->game_field->infos.phase);
+ 	return 1;
+diff --git a/ocgapi.cpp b/ocgapi.cpp
+index 26dc09c..a8550e5 100644
+--- a/ocgapi.cpp
++++ b/ocgapi.cpp
+@@ -105,6 +105,8 @@ void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr) {
+ 
+ void OCG_StartDuel(OCG_Duel ocg_duel) {
+ 	auto* pduel = static_cast<duel*>(ocg_duel);
++	//Bilel&&Yugi: load the optional global rule script in EVERY duel (silently ignored if the file does not exist)
++	pduel->read_script("bilelyugi_global.lua");
+ 	pduel->game_field->emplace_process<Processors::Startup>();
+ }
+ 
+diff --git a/ocgapi_constants.h b/ocgapi_constants.h
+index cdc0f4c..9170e4b 100644
+--- a/ocgapi_constants.h
++++ b/ocgapi_constants.h
+@@ -56,6 +56,7 @@
+ #define TYPE_PENDULUM    0x1000000
+ #define TYPE_SPSUMMON    0x2000000
+ #define TYPE_LINK        0x4000000
++#define TYPE_SUMMA       0x8 /* SUMMA: custom type (Bilel&&Yugi); 0x8 is the only unused type bit (0x8000000 = TYPE_SKILL) */
+ 
+ /* Attributes */
+ #define ATTRIBUTE_EARTH  0x01
+@@ -131,6 +132,7 @@
+ #define REASON_DRAW        0x2000000
+ #define REASON_REDIRECT    0x4000000
+ #define REASON_LINK        0x10000000
++#define REASON_PYRAMID     0x80000000 /* Bilel&&Yugi: only in MSG_MOVE: tells the client that the card goes into the Pyramid (not a banish) */
+ 
+ /* Card Status */
+ #define STATUS_DISABLED           0x1
+@@ -374,6 +376,7 @@
+ #define PHASE_BATTLE        0x80
+ #define PHASE_MAIN2         0x100
+ #define PHASE_END           0x200
++#define PHASE_PYRAMID       0x400 //Bilel&&Yugi: Pyramid Phase (between Draw and Standby)
+ 
+ /* Duel Options */
+ #define DUEL_TEST_MODE         0x01
+@@ -413,6 +416,7 @@
+ #define DUEL_TCG_FAST_EFFECT_IGNITION 0x400000000
+ #define DUEL_EXTRA_DECK_RITUAL 0x800000000
+ #define DUEL_NORMAL_SUMMON_FACEUP_DEF 0x1000000000
++#define DUEL_PYRAMID_PHASE 0x2000000000 //Bilel&&Yugi: enables the Pyramid Phase (set by Duel.EnablePyramidPhase)
+ #define DUEL_MODE_SPEED        (DUEL_3_COLUMNS_FIELD | DUEL_NO_MAIN_PHASE_2 | DUEL_TRAP_MONSTERS_NOT_USE_ZONE | DUEL_TRIGGER_ONLY_IN_LOCATION)
+ #define DUEL_MODE_RUSH         (DUEL_3_COLUMNS_FIELD | DUEL_NO_MAIN_PHASE_2 | DUEL_NO_STANDBY_PHASE | DUEL_1ST_TURN_DRAW | DUEL_INVERTED_QUICK_PRIORITY | DUEL_DRAW_UNTIL_5 | DUEL_NO_HAND_LIMIT | DUEL_UNLIMITED_SUMMONS | DUEL_TRAP_MONSTERS_NOT_USE_ZONE | DUEL_TRIGGER_ONLY_IN_LOCATION | DUEL_EXTRA_DECK_RITUAL)
+ #define DUEL_MODE_MR1          (DUEL_OCG_OBSOLETE_IGNITION | DUEL_1ST_TURN_DRAW | DUEL_1_FACEUP_FIELD | DUEL_SPSUMMON_ONCE_OLD_NEGATE | DUEL_RETURN_TO_DECK_TRIGGERS | DUEL_CANNOT_SUMMON_OATH_OLD)
+diff --git a/operations.cpp b/operations.cpp
+index a6101b6..93f3146 100644
+--- a/operations.cpp
++++ b/operations.cpp
+@@ -1010,7 +1010,7 @@ bool field::process(Processors::XyzOverlay& arg) {
+ 			}
+ 			pcard->clear_card_target();
+ 			auto message = pduel->new_message(MSG_MOVE);
+-			message->write<uint32_t>(pcard->data.code);
++			message->write<uint32_t>(pcard->get_msg_code());
+ 			message->write(pcard->get_info_location());
+ 			if(pcard->overlay_target) {
+ 				pcard->overlay_target->xyz_remove(pcard);
+@@ -2790,6 +2790,7 @@ bool field::process(Processors::SpellSet& arg) {
+ 	case 2: {
+ 		core.phase_action = true;
+ 		target->set_status(STATUS_SET_TURN, TRUE);
++		target->bilel_vex_placed = false;
+ 		if(target->data.type & TYPE_MONSTER) {
+ 			effect* peffect = target->is_affected_by_effect(EFFECT_MONSTER_SSET);
+ 			int32_t type_val = peffect->get_value();
+@@ -2911,6 +2912,7 @@ bool field::process(Processors::SpellSetGroup& arg) {
+ 	case 4: {
+ 		card* target = *core.set_group_pre_set.begin();
+ 		target->set_status(STATUS_SET_TURN, TRUE);
++		target->bilel_vex_placed = false;
+ 		if(target->data.type & TYPE_MONSTER) {
+ 			effect* peffect = target->is_affected_by_effect(EFFECT_MONSTER_SSET);
+ 			int32_t type_val = peffect->get_value();
+@@ -4443,7 +4445,7 @@ bool field::process(Processors::SendTo& arg) {
+ 		pcard->enable_field_effect(false);
+ 		if(pcard->data.type & TYPE_TOKEN) {
+ 			auto message = pduel->new_message(MSG_MOVE);
+-			message->write<uint32_t>(pcard->data.code);
++			message->write<uint32_t>(pcard->get_msg_code());
+ 			message->write(pcard->get_info_location());
+ 			message->write(loc_info{});
+ 			message->write<uint32_t>(pcard->current.reason);
+@@ -4496,7 +4498,7 @@ bool field::process(Processors::SendTo& arg) {
+ 		//call move_card()
+ 		if(pcard->current.controler != playerid || pcard->current.location != dest) {
+ 			auto message = pduel->new_message(MSG_MOVE);
+-			message->write<uint32_t>(pcard->data.code);
++			message->write<uint32_t>(pcard->get_msg_code());
+ 			message->write(pcard->get_info_location());
+ 			if(pcard->overlay_target) {
+ 				param->detach.insert(pcard->overlay_target);
+@@ -4505,7 +4507,7 @@ bool field::process(Processors::SendTo& arg) {
+ 			move_card(playerid, pcard, dest, seq);
+ 			pcard->current.position = pcard->sendto_param.position;
+ 			message->write(pcard->get_info_location());
+-			message->write<uint32_t>(pcard->current.reason);
++			message->write<uint32_t>(pcard->current.reason | ((pcard->pyramid_hidden && pcard->current.location == LOCATION_REMOVED) ? REASON_PYRAMID : 0u));
+ 		}
+ 		if(pcard->current.location == LOCATION_DECK && (core.deck_reversed || (pcard->current.position == POS_FACEUP_DEFENSE)))
+ 			param->check_decktop_visibility[control_player] = true;
+@@ -4545,7 +4547,7 @@ bool field::process(Processors::SendTo& arg) {
+ 		uint8_t oloc = pcard->current.location;
+ 		uint8_t seq = returns.at<int8_t>(2);
+ 		auto message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(pcard->data.code);
++		message->write<uint32_t>(pcard->get_msg_code());
+ 		message->write(pcard->get_info_location());
+ 		if(pcard->overlay_target) {
+ 			param->detach.insert(pcard->overlay_target);
+@@ -4641,6 +4643,7 @@ bool field::process(Processors::SendTo& arg) {
+ 	}
+ 	case 10: {
+ 		card_set tohand, todeck, tograve, remove, discard, released, destroyed;
++		card_set pyramid_claimed;  //patch 08: cards released from the Pyramid in this step
+ 		card_set equipings, overlays;
+ 		for(auto& pcard : targets->container) {
+ 			uint8_t nloc = pcard->current.location;
+@@ -4679,8 +4682,11 @@ bool field::process(Processors::SendTo& arg) {
+ 										   RESET_TOGRAVE | RESET_TURN_SET | RESET_CHAIN);
+ 					pcard->add_effect(deffect);
+ 				}
+-				tohand.insert(pcard);
+-				raise_single_event(pcard, nullptr, EVENT_TO_HAND, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
++				if(!pcard->pyramid_release) {  //patch 07: the Claim raises no EVENT_TO_HAND (hand expansion)
++					tohand.insert(pcard);
++					raise_single_event(pcard, nullptr, EVENT_TO_HAND, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
++				} else
++					pyramid_claimed.insert(pcard);
+ 			}
+ 			if(nloc == LOCATION_DECK || nloc == LOCATION_EXTRA) {
+ 				todeck.insert(pcard);
+@@ -4690,7 +4696,7 @@ bool field::process(Processors::SendTo& arg) {
+ 				tograve.insert(pcard);
+ 				raise_single_event(pcard, nullptr, EVENT_TO_GRAVE, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
+ 			}
+-			if(nloc == LOCATION_REMOVED || ((pcard->data.type & TYPE_TOKEN) && pcard->sendto_param.location == LOCATION_REMOVED)) {
++			if((nloc == LOCATION_REMOVED || ((pcard->data.type & TYPE_TOKEN) && pcard->sendto_param.location == LOCATION_REMOVED)) && !pcard->pyramid_hidden) {  //patch 06: building the Pyramid is not a banish
+ 				remove.insert(pcard);
+ 				raise_single_event(pcard, nullptr, EVENT_REMOVE, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
+ 			}
+@@ -4711,10 +4717,14 @@ bool field::process(Processors::SendTo& arg) {
+ 				for(auto& mcard : pcard->xyz_materials)
+ 					overlays.insert(mcard);
+ 			}
+-			raise_single_event(pcard, nullptr, EVENT_MOVE, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
++			//patch 06: entering or leaving the Pyramid is not a move of a banished card (patch 07: the Claim raises no EVENT_TO_HAND either)
++			if(!pcard->pyramid_hidden && !pcard->pyramid_release)
++				raise_single_event(pcard, nullptr, EVENT_MOVE, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
+ 		}
+ 		if(tohand.size())
+ 			raise_event(std::move(tohand), EVENT_TO_HAND, reason_effect, reason, reason_player, 0, 0);
++		if(pyramid_claimed.size())  //patch 08: wake up only the continuous effects of cards in the hand (Exodia-type win checks)
++			process_pyramid_claim_event(std::move(pyramid_claimed), reason_effect, reason, reason_player);
+ 		if(todeck.size())
+ 			raise_event(std::move(todeck), EVENT_TO_DECK, reason_effect, reason, reason_player, 0, 0);
+ 		if(tograve.size())
+@@ -4727,7 +4737,17 @@ bool field::process(Processors::SendTo& arg) {
+ 			raise_event(std::move(released), EVENT_RELEASE, reason_effect, reason, reason_player, 0, 0);
+ 		if(destroyed.size())
+ 			raise_event(std::move(destroyed), EVENT_DESTROYED, reason_effect, reason, reason_player, 0, 0);
+-		raise_event(targets->container, EVENT_MOVE, reason_effect, reason, reason_player, 0, 0);
++		{
++			card_set moved;  //patch 06: group EVENT_MOVE without the cards entering or leaving the Pyramid
++			for(auto& pcard : targets->container) {
++				if(pcard->pyramid_hidden || pcard->pyramid_release)
++					pcard->pyramid_release = false;
++				else
++					moved.insert(pcard);
++			}
++			if(moved.size())
++				raise_event(std::move(moved), EVENT_MOVE, reason_effect, reason, reason_player, 0, 0);
++		}
+ 		process_single_event();
+ 		process_instant_event();
+ 		if(equipings.size())
+@@ -4806,7 +4826,7 @@ bool field::process(Processors::DiscardDeck& arg) {
+ 					pcard->reset(RESET_REMOVE, RESET_EVENT);
+ 			}
+ 			auto message = pduel->new_message(MSG_MOVE);
+-			message->write<uint32_t>(pcard->data.code);
++			message->write<uint32_t>(pcard->get_msg_code());
+ 			message->write(pcard->get_info_location());
+ 			pcard->enable_field_effect(false);
+ 			pcard->cancel_field_effect();
+@@ -4849,8 +4869,10 @@ bool field::process(Processors::DiscardDeck& arg) {
+ 										   RESET_TOGRAVE | RESET_TURN_SET | RESET_CHAIN);
+ 					pcard->add_effect(deffect);
+ 				}
+-				tohand.insert(pcard);
+-				raise_single_event(pcard, nullptr, EVENT_TO_HAND, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
++				if(!pcard->pyramid_release) {  //patch 07: the Claim raises no EVENT_TO_HAND (hand expansion)
++					tohand.insert(pcard);
++					raise_single_event(pcard, nullptr, EVENT_TO_HAND, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
++				}
+ 			} else if(dest == LOCATION_DECK || dest == LOCATION_EXTRA) {
+ 				todeck.insert(pcard);
+ 				raise_single_event(pcard, nullptr, EVENT_TO_DECK, pcard->current.reason_effect, pcard->current.reason, pcard->current.reason_player, 0, 0);
+@@ -4933,6 +4955,14 @@ bool field::process(Processors::MoveToField& arg) {
+ 			message->write<uint8_t>(move_player);
+ 			message->write<uint64_t>(target->data.code);
+ 			emplace_process<Processors::SelectPlace>(move_player, flag, 1);
++		} else if(vex_zone_request != 0xff && (location == LOCATION_MZONE || location == LOCATION_SZONE)) {
++			//BILEL&&YUGI Stage B: placement in a vexed zone chosen by the script (no zone prompt, no zone limit of the normal zones)
++			uint8_t vseq = static_cast<uint8_t>((location == LOCATION_MZONE ? 7 : 8) + vex_zone_request);
++			vex_zone_request = 0xff;
++			if(!is_location_useable(playerid, location, vseq))
++				return TRUE;
++			returns.set<int8_t>(2, vseq);
++			return FALSE;
+ 		} else {
+ 			uint32_t flag;
+ 			LOCATION_REASON real_reason = LOCATION_REASON::TOFIELD;
+@@ -5042,6 +5072,7 @@ bool field::process(Processors::MoveToField& arg) {
+ 			target->set_status(STATUS_FLIP_SUMMON_TURN, FALSE);
+ 			target->set_status(STATUS_SPSUMMON_TURN, FALSE);
+ 			target->set_status(STATUS_SET_TURN, FALSE);
++			target->bilel_vex_placed = false;
+ 			target->set_status(STATUS_FORM_CHANGED, FALSE);
+ 		}
+ 		target->temp.sequence = seq;
+@@ -5074,7 +5105,7 @@ bool field::process(Processors::MoveToField& arg) {
+ 			}
+ 		}
+ 		auto message = pduel->new_message(MSG_MOVE);
+-		message->write<uint32_t>(target->data.code);
++		message->write<uint32_t>(target->get_msg_code());
+ 		message->write(target->get_info_location());
+ 		if(target->overlay_target)
+ 			target->overlay_target->xyz_remove(target);
+@@ -5342,6 +5373,7 @@ bool field::process(Processors::ChangePos& arg) {
+ 				pcard->reset(RESET_TURN_SET, RESET_EVENT);
+ 				pcard->clear_card_target();
+ 				pcard->set_status(STATUS_SET_TURN, TRUE);
++				pcard->bilel_vex_placed = false;
+ 				pcard->enable_field_effect(false);
+ 				pcard->previous.location = 0;
+ 				pcard->summon.type &= 0xdf00ffff;
+diff --git a/processor.cpp b/processor.cpp
+index ab8a51d..38be7ec 100644
+--- a/processor.cpp
++++ b/processor.cpp
+@@ -16,6 +16,43 @@
+ #include "group.h"
+ #include "interpreter.h"
+ 
++//patch 10 v5: Vex ability moments loop (Bilel&&Yugi)
++#define VEX_EV_WINDOW 0x45a4e902u  // the engine asks ONE player (event_player); reason bit0 = last call; event_value = phase
++#define VEX_STR(n) ((static_cast<uint64_t>(900000070u) << 20) | (n)) // patch 15: texts of bilelyugi_vex_windows.cdb
++#define VEX_EV_NOMORE 0x45a4e903u  // raised by the script: event_player chose "no more abilities this phase"
++uint32_t field::vex_phase_key() {
++	if(core.vex_key_override)
++		return core.vex_key_override - 1; // a Vex Attack runs: "no more this phase" follows the REAL phase
++	uint32_t ph = infos.phase;
++	if(ph & (PHASE_BATTLE_START | PHASE_BATTLE_STEP | PHASE_DAMAGE | PHASE_DAMAGE_CAL | PHASE_BATTLE))
++		ph = PHASE_BATTLE;
++	return ((uint32_t)(uint16_t)infos.turn_id << 16) | (ph & 0xffff); // patch 15: Main Phase 2, End Phase and Pyramid Phase had the same key
++}
++void field::vex_count_event(uint32_t code, uint8_t event_player) {
++	if(code == VEX_EV_WINDOW || code == EVENT_CONFIRM) // patch 15: showing cards is not "something happened"
++		return;
++	if(code == VEX_EV_NOMORE) {
++		core.vex_nomore[event_player & 1] = vex_phase_key() + 1;
++		return;
++	}
++	++core.vex_raised;
++	++core.vex_epoch;
++}
++//patch 15: the text "what happened last" of the next card window of both players
++static void vex_hint_event(duel* pduel, uint32_t idx) {
++	for(uint8_t p = 0; p < 2; ++p) {
++		auto message = pduel->new_message(MSG_HINT);
++		message->write<uint8_t>(HINT_EVENT);
++		message->write<uint8_t>(p);
++		message->write<uint64_t>(VEX_STR(idx));
++	}
++}
++bool field::vex_may_ask(uint8_t p, bool last_call) {
++	if(core.vex_nomore[p] == vex_phase_key() + 1)
++		return false;
++	return last_call || core.vex_asked[p] != core.vex_epoch;
++}
++
+ bool field::process(Processors::ExecuteCost& arg) {
+ 	auto step = arg.step;
+ 	auto triggering_effect = arg.triggering_effect;
+@@ -209,6 +246,7 @@ void field::raise_event(card* event_card, uint32_t event_code, effect* reason_ef
+ 	new_event.event_player = event_player;
+ 	new_event.event_value = event_value;
+ 	new_event.global_id = infos.event_id;
++	vex_count_event(event_code, event_player); //patch 10 v5: counts every raised event (except the Vex window / no-more events)
+ }
+ void field::raise_event(card_set event_cards, uint32_t event_code, effect* reason_effect, uint32_t reason, uint8_t reason_player, uint8_t event_player, uint32_t event_value) {
+ 	auto& new_event = core.queue_event.emplace_back();
+@@ -223,6 +261,7 @@ void field::raise_event(card_set event_cards, uint32_t event_code, effect* reaso
+ 	new_event.event_player = event_player;
+ 	new_event.event_value = event_value;
+ 	new_event.global_id = infos.event_id;
++	vex_count_event(event_code, event_player); //patch 10 v5: counts every raised event (except the Vex window / no-more events)
+ }
+ void field::raise_single_event(card* trigger_card, card_set* event_cards, uint32_t event_code, effect* reason_effect, uint32_t reason, uint8_t reason_player, uint8_t event_player, uint32_t event_value) {
+ 	auto& new_event = core.single_event.emplace_back();
+@@ -240,6 +279,7 @@ void field::raise_single_event(card* trigger_card, card_set* event_cards, uint32
+ 	new_event.event_player = event_player;
+ 	new_event.event_value = event_value;
+ 	new_event.global_id = infos.event_id;
++	vex_count_event(event_code, event_player); //patch 10 v5: counts every raised event (except the Vex window / no-more events)
+ }
+ int32_t field::check_event(uint32_t code, tevent* pe) {
+ 	for(const auto& ev : core.point_event) {
+@@ -294,6 +334,8 @@ int32_t field::check_hint_timing(effect* peffect) {
+ 		return (peffect->hint_timing[0] & core.hint_timing[1]) || (peffect->hint_timing[1] & core.hint_timing[0]);
+ }
+ // core.spe_effect[p]: # of optional trigger effects, activate/quick effect with hints
++//patch 10 (Bilel&&Yugi): custom event code of the Vex window = EVENT_CUSTOM (0x10000000) + 900000002 (the id of the Vex Rule card)
++static constexpr uint32_t EVENT_VEX_WINDOW = 0x45a4e902;
+ bool field::process(Processors::PhaseEvent& arg) {
+ 	auto phase = arg.phase;
+ 	switch(arg.step) {
+@@ -414,6 +456,9 @@ bool field::process(Processors::PhaseEvent& arg) {
+ 					continue;
+ 				peffect->id = infos.field_id++;
+ 				core.select_chains.emplace_back().triggering_effect = peffect;
++				//BILEL&&YUGI: a rule effect (Skill-like, no chain) with a matching hint timing counts like a quick effect, so the client shows the window by default
++				if(check_hint_timing(peffect))
++					++core.spe_effect[check_player];
+ 				++fc_count;
+ 			}
+ 		}
+@@ -456,9 +501,16 @@ bool field::process(Processors::PhaseEvent& arg) {
+ 	}
+ 	case 2: {
+ 		if(returns.at<int32_t>(0) == -1) {
+-			if(arg.priority_passed)
+-				arg.step = 19;
+-			else {
++			if(arg.priority_passed) {
++				//patch 10: BOTH players have passed with an empty chain: the priority round of this phase window is OVER (every trigger and chain is resolved).
++				//This is the only moment of the Vex mechanic in a phase (a mechanic, not a chain): the phase owner and the opponent have both had their priority.
++				//patch 10 v5: the ability round of this phase window = LAST CALL (the loop asks each player, cards after each ability)
++				if(!core.vex_key_override) // no last call at the end of the forced Battle Phase of a Vex Attack
++					//patch 10 v6: the Battle Start round is NOT a last call (the attack menu follows, the phase does not end there): r = 0 (Bilel 12-11 via Relay)
++					emplace_process<Processors::VexRound>(phase == PHASE_BATTLE_START ? 0 : 1, infos.turn_player, phase == PHASE_BATTLE_START);
++				//patch 10 v3: do not leave the phase yet: step 5 checks, AFTER the Vex hub has run, whether an ability left new events behind
++				arg.step = 4;
++			} else {
+ 				arg.priority_passed = true;
+ 				arg.is_opponent = !arg.is_opponent;
+ 				arg.step = Processors::restart;
+@@ -519,6 +571,13 @@ bool field::process(Processors::PhaseEvent& arg) {
+ 		arg.step = Processors::restart;
+ 		return FALSE;
+ 	}
++	case 5: {
++		//patch 10 v3 (Bilel&&Yugi): the Vex hub ran. If a Vex ability was used in it, new events are waiting: start a NEW priority round
++		//(cards first, then the hub is raised again) instead of ending the phase. If nothing happened, the phase ends as before.
++		//patch 10 v5: the VexRound loop already ran its own card rounds; the phase ends now
++		arg.step = 19;
++		return FALSE;
++	}
+ 	case 20: {
+ 		if(phase != PHASE_END) {
+ 			arg.step = 24;
+@@ -584,6 +643,107 @@ bool field::process(Processors::PhaseEvent& arg) {
+ 	return TRUE;
+ }
+ // core.ignition_priority_chains: used in step 8 (obsolete ignition effect ruling)
++
++//patch 10 v5 (Bilel&&Yugi): the ability moments loop, see DOCS_Spec_AbilityMoments-Loop_v1.txt
++//Asks each player in turn (EVENT_VEX_WINDOW, event_player = the player asked); a player is asked only if something happened since he was last asked
++//(or it is a last call) and he did not choose "no more this phase". An ability = events raised by the script during the window: then cards get a round
++//(PointEvent), and the next ability offer goes to the OTHER player (or to the turn player if a chain was formed and resolved). Two passes in a row end it.
++bool field::process(Processors::VexRound& arg) {
++	switch(arg.step) {
++	case 0: {
++		if(core.vex_in_round || (infos.phase & (PHASE_DAMAGE | PHASE_DAMAGE_CAL))) {
++			core.vex_used_last = false;
++			return TRUE;
++		}
++		core.vex_in_round = true;
++		if(arg.flags & 2)
++			core.vex_in_step = true;
++		return FALSE;
++	}
++	case 1: {
++		if(arg.rounds >= 64 || arg.passes >= 2) {
++			arg.step = 9;
++			return FALSE;
++		}
++		++arg.rounds;
++		uint8_t p = arg.who;
++		if(arg.only_first && p != arg.first) { // not asked in this round: counts as a pass
++			++arg.passes;
++			arg.who = 1 - p;
++			arg.step = 0;
++			return FALSE;
++		}
++		if(!vex_may_ask(p, (arg.flags & 3) != 0)) { // last call and Vex step are exempt from the epoch test
++			++arg.passes;
++			arg.who = 1 - p;
++			arg.step = 0;
++			return FALSE;
++		}
++		core.vex_asked[p] = core.vex_epoch;
++		core.vex_mark = core.vex_raised;
++		arg.last_p = p;
++		raise_event(nullptr, VEX_EV_WINDOW, nullptr, arg.flags | (core.vex_attack_running ? 4 : 0) | (core.vex_in_attack && core.vex_block_used ? 8 : 0), 0, p, infos.phase); // r: bit0 last call, bit1 Vex step, bit2 inside a Vex Attack, bit3 Block already used in this attack
++		process_instant_event();
++		return FALSE;
++	}
++	case 2: {
++		uint8_t p = arg.last_p;
++		if(core.vex_raised == core.vex_mark && !core.set_vex_attack) {
++			++arg.passes;
++			arg.who = 1 - p;
++			arg.step = 0;
++			return FALSE;
++		}
++		arg.used_any = true;
++		arg.only_first = false; //patch 13: after an ability the OTHER player is asked, also after a turn-player-only start window
++		arg.passes = 0;
++		if(arg.flags & 2) {
++			//patch 13: inside the Vex step there is no card window and no chain (triggers wait for the start of the Damage Step)
++			adjust_all();
++			arg.who = 1 - p;
++			arg.step = 0;
++			return FALSE;
++		}
++		arg.chains = core.vex_chains;
++		adjust_instant();
++		if(core.set_vex_attack) {
++			//patch 12b (order corrected in patch 14: processes run in the order they are added): the ability was a Vex Attack: it runs FIRST (declaration, Vex step, Damage Step), then the cards of this round
++			core.set_vex_attack = false;
++			emplace_process<Processors::VexAttack>(core.vex_attacker, core.vex_attack_target);
++			core.vex_attacker = nullptr;
++			core.vex_attack_target = nullptr;
++			core.vex_skip_round = false;
++			arg.step = 19;
++			return FALSE;
++		}
++		emplace_process<Processors::PointEvent>(false, false, false);
++		return FALSE;
++	}
++	case 3: {
++		arg.who = (core.vex_chains != arg.chains) ? (core.vex_attack_running ? core.vex_real_tp : infos.turn_player) : (1 - arg.last_p);
++		arg.step = 0;
++		return FALSE;
++	}
++	case 20: {
++		//patch 15: after a Vex Attack: a card round, except when a chain stopped the attack at its declaration (that chain already had its card round)
++		if(!core.vex_skip_round) {
++			vex_hint_event(pduel, 2);
++			emplace_process<Processors::PointEvent>(false, false, false);
++		}
++		arg.step = 2;
++		return FALSE;
++	}
++	case 10: {
++		core.vex_in_round = false;
++		if(arg.flags & 2)
++			core.vex_in_step = false;
++		core.vex_used_last = arg.used_any;
++		return TRUE;
++	}
++	}
++	return TRUE;
++}
++
+ bool field::process(Processors::PointEvent& arg) {
+ 	auto skip_trigger = arg.skip_trigger;
+ 	auto skip_freechain = arg.skip_freechain;
+@@ -841,9 +1001,9 @@ bool field::process(Processors::PointEvent& arg) {
+ 		if(core.current_chain.size() == 0) {
+ 			if(!core.hand_adjusted) {
+ 				if(is_flag(DUEL_INVERTED_QUICK_PRIORITY))
+-					emplace_process<Processors::QuickEffect>(skip_freechain, 1 - infos.turn_player);
++					emplace_process<Processors::QuickEffect>(skip_freechain, 1 - (core.vex_attack_running ? core.vex_real_tp : infos.turn_player));
+ 				else
+-					emplace_process<Processors::QuickEffect>(skip_freechain, infos.turn_player);
++					emplace_process<Processors::QuickEffect>(skip_freechain, core.vex_attack_running ? core.vex_real_tp : infos.turn_player);
+ 			}
+ 		} else
+ 			emplace_process<Processors::QuickEffect>(skip_freechain, 1 - core.current_chain.back().triggering_player);
+@@ -864,7 +1024,24 @@ bool field::process(Processors::PointEvent& arg) {
+ 			core.used_event.splice(core.used_event.end(), core.point_event);
+ 			reset_chain();
+ 			returns.set<int32_t>(0, FALSE);
++			//patch 10: the priority round that followed an event (summon, set, attack declaration, chain resolved...) is OVER with no chain: all triggers were chained
++			//and resolved (SEGOC) and both players passed: the Vex window of the action moments.
++			if(!skip_freechain && core.current_chain.size() == 0) {
++				//patch 10 v5: ability round after an action (cards were already offered above). No nested round inside a VexRound.
++				if(!core.vex_in_round && !core.vex_decl) {
++					emplace_process<Processors::VexRound>(false, infos.turn_player);
++					arg.step = 10;
++					return FALSE;
++				}
++			}
++		}
++		if(core.set_forced_attack) {
++			core.set_forced_attack = false;
++			emplace_process<Processors::ForcedBattle>();
+ 		}
++		return TRUE;
++	}
++	case 11: {
+ 		if(core.set_forced_attack) {
+ 			core.set_forced_attack = false;
+ 			emplace_process<Processors::ForcedBattle>();
+@@ -1319,6 +1496,65 @@ int32_t field::process_instant_event() {
+ 	}*/
+ 	return TRUE;
+ }
++//patch 08 (Bilel&&Yugi): the Claim of a Pyramid is a hand expansion, not an add to the hand. It raises no EVENT_TO_HAND for triggers, quick effects,
++//global counters or chains. The ONLY listeners woken up are the continuous effects of cards that are IN THE HAND (win checks such as Exodia the Forbidden One).
++void field::process_pyramid_claim_event(card_set event_cards, effect* reason_effect, uint32_t reason, uint8_t reason_player) {
++	tevent ev;
++	ev.trigger_card = nullptr;
++	auto pgroup = pduel->new_group(std::move(event_cards));
++	pgroup->is_readonly = true;
++	ev.event_cards = pgroup;
++	ev.event_code = EVENT_TO_HAND;
++	ev.reason_effect = reason_effect;
++	ev.reason = reason;
++	ev.reason_player = reason_player;
++	ev.event_player = 0;
++	ev.event_value = 0;
++	ev.global_id = infos.event_id;
++	chain_list tp;
++	chain_list ntp;
++	auto pr = effects.continuous_effect.equal_range(EVENT_TO_HAND);
++	for(auto eit = pr.first; eit != pr.second;) {
++		effect* peffect = eit->second;
++		++eit;
++		card* phandler = peffect->get_handler();
++		if(!phandler || !(peffect->range & LOCATION_HAND) || phandler->current.location != LOCATION_HAND)
++			continue;
++		uint8_t owner_player = peffect->get_handler_player();
++		if(peffect->is_activateable(owner_player, ev)) {
++			auto& chain_set = [&]() -> chain_list& {
++				if(peffect->is_flag(EFFECT_FLAG_DELAY) && (core.chain_solving || core.conti_solving)) {
++					if(owner_player == infos.turn_player)
++						return core.delayed_continuous_tp;
++					return core.delayed_continuous_ntp;
++				}
++				if(owner_player == infos.turn_player)
++					return tp;
++				return ntp;
++			}();
++			auto& newchain = chain_set.emplace_back();
++			newchain.chain_id = 0;
++			newchain.chain_count = 0;
++			newchain.triggering_effect = peffect;
++			newchain.triggering_player = owner_player;
++			newchain.evt = ev;
++			newchain.target_cards = nullptr;
++			newchain.target_player = PLAYER_NONE;
++			newchain.target_param = 0;
++			newchain.disable_player = PLAYER_NONE;
++			newchain.disable_reason = nullptr;
++			newchain.flag = 0;
++		}
++	}
++	while(tp.size()) {
++		core.sub_solving_continuous.splice(core.sub_solving_continuous.end(), tp, tp.begin());
++		emplace_process<Processors::SolveContinuous>();
++	}
++	while(ntp.size()) {
++		core.sub_solving_continuous.splice(core.sub_solving_continuous.end(), ntp, ntp.begin());
++		emplace_process<Processors::SolveContinuous>();
++	}
++}
+ int32_t field::process_single_event() {
+ 	if(core.single_event.size() == 0) {
+ 		/*if(core.set_forced_attack) {
+@@ -1449,6 +1685,13 @@ int32_t field::process_single_event(effect* peffect, const tevent& e, chain_list
+ bool field::process(Processors::IdleCommand& arg) {
+ 	switch(arg.step) {
+ 	case 0: {
++		//patch 10 v5 (Bilel's O2): ability round at the START of the Main Phase, BEFORE the turn player's idle menu (no card round before it: as in the original engine)
++		if(core.vex_start_key != vex_phase_key() + 1 && !core.vex_in_round) {
++			core.vex_start_key = vex_phase_key() + 1;
++			emplace_process<Processors::VexRound>(false, infos.turn_player, true); //patch 10 v6: start of Main Phase = the TURN PLAYER only (Bilel 12-11)
++			arg.step = Processors::restart;
++			return FALSE;
++		}
+ 		bool must_attack = false;
+ 		core.select_chains.clear();
+ 		nil_event.event_code = EVENT_FREE_CHAIN;
+@@ -1741,8 +1984,22 @@ bool field::process(Processors::IdleCommand& arg) {
+ 			arg.step = Processors::restart;
+ 			return FALSE;
+ 		}
++		//patch 10 v3: the "attempt to end the Main Phase" round is OVER with no chain: the Vex window of this moment (step 20 checks the result)
++		//patch 10 v5: LAST CALL ability round (Main Phase "attempt to end")
++		emplace_process<Processors::VexRound>(true, infos.turn_player);
++		arg.step = 19;
++		return FALSE;
++	}
++	case 20: {
++		//patch 10 v3: an ability was used in that window -> new round (cards first), then the turn player is back in his Main Phase
++		if(core.vex_used_last) {
++			//an ability was used in the last call: the turn player is back in his Main Phase
++			arg.step = Processors::restart;
++			return FALSE;
++		}
+ 		reset_phase(infos.phase);
+ 		adjust_all();
++		arg.step = 10;
+ 		return FALSE;
+ 	}
+ 	case 11: {
+@@ -1879,6 +2136,11 @@ bool field::process(Processors::BattleCommand& arg) {
+ 			arg.step = 39;
+ 			// ignored when arg.forced_attack_done, so can be anything
+ 			arg.phase_to_change_to = ctype;
++			if(arg.forced_attack && core.vex_attack_running) {
++				//patch 14: a Vex Attack is over: nobody "tries to end the Battle Phase", the card round of both players follows in the VexRound
++				core.select_chains.clear();
++				return FALSE;
++			}
+ 			auto message = pduel->new_message(MSG_HINT);
+ 			message->write<uint8_t>(HINT_EVENT);
+ 			message->write<uint8_t>(1 - infos.turn_player);
+@@ -1979,6 +2241,7 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		//Cancel the attack cost
+ 		if(core.attack_cost_paid != 1 && !core.attack_cancelable) {
+ 			if(arg.forced_attack) {
++				arg.forced_attack_done = true;
+ 				returns.set<int32_t>(0, 2);
+ 				arg.step = 0;
+ 			} else
+@@ -2079,6 +2342,7 @@ bool field::process(Processors::BattleCommand& arg) {
+ 				return FALSE;
+ 			}
+ 			if(arg.forced_attack) {
++				arg.forced_attack_done = true;
+ 				returns.set<int32_t>(0, 2);
+ 				arg.step = 0;
+ 			} else
+@@ -2106,6 +2370,7 @@ bool field::process(Processors::BattleCommand& arg) {
+ 			++core.attacker->announce_count;
+ 			core.chain_attack = false;
+ 			if(arg.forced_attack) {
++				arg.forced_attack_done = true;
+ 				returns.set<int32_t>(0, 2);
+ 				arg.step = 0;
+ 			} else
+@@ -2125,6 +2390,12 @@ bool field::process(Processors::BattleCommand& arg) {
+ 			message->write(loc_info{});
+ 		}
+ 		core.attack_rollback = false;
++		arg.vex_step_done = false; //patch 12
++		core.vex_decl = true; //patch 13
++		core.vex_in_attack = true;
++		core.vex_late_trigger = false;
++		if(!arg.is_replaying_attack)
++			core.vex_block_used = false;
+ 		core.opp_mzone.clear();
+ 		for(auto& pcard : player[1 - infos.turn_player].list_mzone) {
+ 			if(pcard)
+@@ -2169,6 +2440,7 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		return FALSE;
+ 	}
+ 	case 11: {
++		core.vex_decl = false; //patch 13: the Vex step (below) is the only ability window of the declaration
+ 		if(core.attacker->is_affected_by_effect(EFFECT_ATTACK_DISABLED)) {
+ 			core.attacker->reset(EFFECT_ATTACK_DISABLED, RESET_CODE);
+ 			pduel->new_message(MSG_ATTACK_DISABLED);
+@@ -2181,6 +2453,15 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		}
+ 		// go to damage step
+ 		if(!core.attack_rollback) {
++			//patch 12 (Bilel&&Yugi): the VEX STEP = sub-step "3.0", after the declaration round and BEFORE the Damage Step starts: abilities only (Vex Block =
++			//Duel.ChangeAttackTarget by the script), the DEFENDER is asked first, r bit1 = 2. Then this step runs again to re-check the attack (cancelled? target gone?).
++			if(!arg.vex_step_done) {
++				arg.vex_step_done = true;
++				emplace_process<Processors::VexRound>(2, 1 - infos.turn_player);
++				arg.step = 10;
++				return FALSE;
++			}
++			core.vex_late_trigger = core.vex_block_used; //patch 13
+ 			++core.attacker->announce_count;
+ 			core.attacker->announced_cards.addcard(core.attack_target);
+ 			attack_all_target_check();
+@@ -2221,12 +2502,29 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		}
+ 		core.chain_attack = false;
+ 		if(arg.forced_attack) {
++			arg.forced_attack_done = true;
+ 			returns.set<int32_t>(0, 2);
+ 			arg.step = 0;
+ 		} else
+ 			arg.step = Processors::restart;
+ 		reset_phase(PHASE_DAMAGE);
+ 		adjust_all();
++		//patch 13: the attack is over without a Damage Step
++		core.vex_decl = false;
++		core.vex_in_attack = false;
++		if(core.new_fchain.size() || core.new_ochain.size()) {
++			if(!arg.forced_attack || core.vex_attack_running)
++				emplace_process<Processors::PointEvent>(false, false, false);
++		}
++		if(core.vex_attack_running)
++			core.vex_skip_round = !arg.vex_step_done; //patch 15: the card round after the chain that stopped it was already given
++		else if(!arg.forced_attack) {
++			if(arg.vex_step_done && vex_listening()) {
++				vex_hint_event(pduel, 1);
++				emplace_process<Processors::PointEvent>(false, false, false); //cards, then abilities
++			} else
++				emplace_process<Processors::VexRound>(0, infos.turn_player);
++		}
+ 		return FALSE;
+ 	}
+ 	case 14: {
+@@ -2317,10 +2615,16 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		return FALSE;
+ 	}
+ 	case 21: {
++		core.vex_late_trigger = false; //patch 13: the start-of-Damage-Step card window is over
+ 		if(core.attacker->is_status(STATUS_ATTACK_CANCELED)) {
+ 			arg.step = 33;
+ 			return FALSE;
+ 		}
++		//BILEL&&YUGI: a face-down attacker is turned face-up now (surprise kept until the Damage Step), with NO Flip effect
++		if(core.attacker->is_position(POS_FACEDOWN)) {
++			change_position(core.attacker, nullptr, PLAYER_NONE, core.attacker->current.position >> 1, NO_FLIP_EFFECT, TRUE);
++			adjust_all();
++		}
+ 		if(!core.attack_target) {
+ 			return FALSE;
+ 		}
+@@ -2708,6 +3012,8 @@ bool field::process(Processors::BattleCommand& arg) {
+ 	}
+ 	case 39: {
+ 		//end of damage step
++		core.vex_in_attack = false; //patch 13
++		core.vex_late_trigger = false;
+ 		core.attacker->set_status(STATUS_OPPO_BATTLE, FALSE);
+ 		if(core.attack_target)
+ 			core.attack_target->set_status(STATUS_OPPO_BATTLE, FALSE);
+@@ -2722,6 +3028,14 @@ bool field::process(Processors::BattleCommand& arg) {
+ 		adjust_all();
+ 		if(core.effect_damage_step)
+ 			return TRUE;
++		//patch 10 v5: the Damage Step is over (infos.phase is the Battle Step again): normal moment between two attacks (abilities; cards were not offered here in the original engine)
++		if(!arg.forced_attack) {
++			if(vex_listening()) {
++				vex_hint_event(pduel, 0);
++				emplace_process<Processors::PointEvent>(false, false, false); //patch 15 (Bilel's scenarios 3 and 10): a card window, then the ability round
++			} else
++				emplace_process<Processors::VexRound>(false, infos.turn_player);
++		}
+ 		return FALSE;
+ 	}
+ 	case 40: {
+@@ -2736,11 +3050,36 @@ bool field::process(Processors::BattleCommand& arg) {
+ 				arg.step = Processors::restart;
+ 			return FALSE;
+ 		}
++		//patch 10 v4: the "attempt to end the Battle Phase" round is OVER with no chain: LAST CALL window (reason=1). Not in a forced attack.
++		if(!arg.forced_attack) {
++			emplace_process<Processors::VexRound>(true, infos.turn_player);
++			arg.step = 43;
++			return FALSE;
++		}
++		if(!core.vex_attack_running || !(core.vex_real_phase & (PHASE_BATTLE_START | PHASE_BATTLE_STEP | PHASE_DAMAGE | PHASE_DAMAGE_CAL | PHASE_BATTLE))) //patch 13: a real Battle Phase goes on after the Vex Attack
++			reset_phase(PHASE_BATTLE_STEP);
++		adjust_all();
++		return FALSE;
++	}
++	case 44: {
++		//patch 10 v4: an ability was used in the Battle Phase last call: new round (cards first), then the turn player is back in his Battle Phase
++		if(core.vex_used_last) {
++			arg.step = Processors::restart;
++			return FALSE;
++		}
+ 		reset_phase(PHASE_BATTLE_STEP);
+ 		adjust_all();
++		arg.step = 40;
+ 		return FALSE;
+ 	}
+ 	case 41: {
++		if(arg.forced_attack && core.vex_attack_running) {
++			//patch 13: a Vex Attack is not a Battle Phase: no "end of the Battle Phase" round (its triggers must not fire), only the cleanup
++			if(!(core.vex_real_phase & (PHASE_BATTLE_START | PHASE_BATTLE_STEP | PHASE_DAMAGE | PHASE_DAMAGE_CAL | PHASE_BATTLE)))
++				reset_phase(PHASE_BATTLE);
++			adjust_all();
++			return FALSE;
++		}
+ 		// normal end of battle step
+ 		arg.second_battle_phase_is_optional = true;
+ 		effect_set eset;
+@@ -2862,6 +3201,85 @@ bool field::process(Processors::ForcedBattle& arg) {
+ 	}
+ 	return TRUE;
+ }
++
++//patch 12b (Bilel&&Yugi): VEX ATTACK. Built on ForcedBattle: the attacker's controller acts as the "turn player" for the duration of the attack
++//(the engine uses infos.turn_player for "the attacking player" everywhere), the phase is the Battle Step; both are restored afterwards.
++bool field::process(Processors::VexAttack& arg) {
++	switch(arg.step) {
++	case 0: {
++		card* atk = arg.attacker;
++		card* tgt = arg.target;
++		if(!atk || !tgt || atk->current.location != LOCATION_MZONE || tgt->current.location != LOCATION_MZONE)
++			return TRUE; // no direct Vex Attack (Bilel)
++		arg.backup_phase = infos.phase;
++		arg.backup_turn_player = infos.turn_player;
++		arg.backup_in_round = core.vex_in_round;
++		core.vex_key_override = vex_phase_key() + 1; // computed with the real phase and the real turn
++		infos.turn_player = atk->current.controler;
++		bool ok = atk->is_capable_attack_announce(infos.turn_player) != 0;
++		if(ok) {
++			card_vector cv;
++			card* saved_attacker = std::exchange(core.attacker, nullptr); //patch 13: see Duel.VexAttack
++			auto saved_count = std::exchange(atk->announce_count, 0);
++			get_attack_target(atk, &cv);
++			core.attacker = saved_attacker;
++			atk->announce_count = saved_count;
++			ok = std::find(cv.begin(), cv.end(), tgt) != cv.end();
++		}
++		if(!ok) {
++			infos.turn_player = arg.backup_turn_player;
++			core.vex_key_override = 0;
++			return TRUE;
++		}
++		core.vex_in_round = false; // the attack has its own rounds (declaration, Vex step...)
++		core.vex_attack_running = true;
++		core.vex_real_phase = arg.backup_phase;
++		core.vex_real_tp = arg.backup_turn_player;
++		core.attacker = atk;
++		core.attack_target = tgt;
++		atk->attack_announce_count = 0; // a Vex Attack is limited by its ability budget, not by the monster's attacks of this turn
++		atk->announce_count = 0;
++		atk->attacked_count = 0;
++		atk->announced_cards.clear();
++		atk->attacked_cards.clear();
++		atk->battled_cards.clear();
++		core.attack_cancelable = true;
++		core.attack_cost_paid = FALSE;
++		core.chain_attacker_id = 0;
++		core.chain_attack_target = nullptr;
++		returns.set<int32_t>(0, 1);
++		//patch 13: the real phase is only interrupted, it does NOT end: its "until the end of this phase/turn" effects stay
++		infos.phase = PHASE_BATTLE_STEP;
++		core.new_fchain.clear();
++		core.new_ochain.clear();
++		core.quick_f_chain.clear();
++		core.delayed_quick_tmp.clear();
++		auto message = pduel->new_message(MSG_NEW_PHASE);
++		message->write<uint16_t>(PHASE_BATTLE_START);
++		emplace_process<Processors::BattleCommand>(Step{ 1 }, nullptr, true);
++		return FALSE;
++	}
++	case 1: {
++		infos.phase = arg.backup_phase;
++		infos.turn_player = arg.backup_turn_player;
++		core.vex_in_round = arg.backup_in_round;
++		core.vex_attack_running = false;
++		core.vex_key_override = 0;
++		core.new_fchain.clear();
++		core.new_ochain.clear();
++		core.quick_f_chain.clear();
++		core.delayed_quick_tmp.clear();
++		core.attacker = nullptr;
++		core.attack_target = nullptr;
++		core.chain_attack = false;
++		auto message = pduel->new_message(MSG_NEW_PHASE);
++		message->write<uint16_t>(infos.phase);
++		return TRUE;
++	}
++	}
++	return TRUE;
++}
++
+ bool field::process(Processors::DamageStep& arg) {
+ 	auto new_attack = arg.new_attack;
+ 	switch(arg.step) {
+@@ -3394,7 +3812,25 @@ bool field::process(Processors::Turn& arg) {
+ 		return FALSE;
+ 	}
+ 	case 4: {
+-		// EVENT_PHASE_PRESTART is removed
++		// Bilel&&Yugi: Pyramid Phase, between the Draw Phase and the Standby Phase.
++		// Only runs when the duel enabled it (Duel.EnablePyramidPhase).
++		if(!is_flag(DUEL_PYRAMID_PHASE) || core.force_turn_end)
++			return FALSE;
++		infos.phase = PHASE_PYRAMID;
++		{ // v5: tell the client (needs the Bilel&&Yugi client: the stock client shows no phase button for 0x400)
++			auto pyramid_message = pduel->new_message(MSG_NEW_PHASE);
++			pyramid_message->write<uint16_t>(infos.phase);
++		}
++		core.phase_action = false;
++		core.new_fchain.clear();
++		core.new_ochain.clear();
++		core.quick_f_chain.clear();
++		core.delayed_quick_tmp.clear();
++		raise_event(nullptr, EVENT_PHASE_START + PHASE_PYRAMID, nullptr, 0, 0, turn_player, 0);
++		process_instant_event();
++		if(core.new_fchain.size() || core.new_ochain.size())
++			emplace_process<Processors::PointEvent>(false, false, false);
++		emplace_process<Processors::PhaseEvent>(PHASE_PYRAMID);
+ 		return FALSE;
+ 	}
+ 	case 5: {
+@@ -3421,6 +3857,8 @@ bool field::process(Processors::Turn& arg) {
+ 	}
+ 	case 6: {
+ 		// EVENT_PHASE_START + PHASE_STANDBY is a special case(c89642993)
++		//patch 13: ability window at the START of the Standby Phase, turn player only
++		emplace_process<Processors::VexRound>(0, infos.turn_player, true);
+ 		if(core.new_fchain.size() || core.new_ochain.size() || core.instant_event.back().event_code != EVENT_PHASE_START + PHASE_STANDBY)
+ 			emplace_process<Processors::PointEvent>(false, false, false);
+ 		emplace_process<Processors::PhaseEvent>(PHASE_STANDBY);
+@@ -3587,6 +4025,8 @@ bool field::process(Processors::Turn& arg) {
+ 		return FALSE;
+ 	}
+ 	case 17: {
++		//patch 13: ability window at the START of the End Phase, turn player only
++		emplace_process<Processors::VexRound>(0, infos.turn_player, true);
+ 		if(core.new_fchain.size() || core.new_ochain.size())
+ 			emplace_process<Processors::PointEvent>(false, false, false);
+ 		/*if(core.set_forced_attack)
+@@ -4091,6 +4531,8 @@ bool field::process(Processors::SolveChain& arg) {
+ 	auto step = arg.step;
+ 	if(core.current_chain.size() == 0 && step == 0)
+ 		return TRUE;
++	if(step == 0)
++		++core.vex_chains; //patch 10 v5: a chain starts to resolve
+ 	auto cait = core.current_chain.rbegin();
+ 	switch(step) {
+ 	case 0: {
+diff --git a/processor_unit.h b/processor_unit.h
+index 66efb0d..ad5b8f6 100644
+--- a/processor_unit.h
++++ b/processor_unit.h
+@@ -208,6 +208,19 @@ struct PointEvent : public Process<false> {
+ 	PointEvent(uint16_t step_, bool skip_trigger_, bool skip_freechain_, bool skip_new_) :
+ 		Process(step_), skip_trigger(skip_trigger_), skip_freechain(skip_freechain_), skip_new(skip_new_) {}
+ };
++struct VexRound : public Process<false> {
++	uint8_t flags; // bit0 = last call, bit1 = Vex step of an attack (before the Damage Step)
++	uint8_t who;
++	uint8_t last_p;
++	uint8_t passes;
++	uint8_t rounds;
++	bool used_any;
++	uint32_t chains;
++	uint8_t first;      // the player asked first
++	bool only_first;    // patch 10 v6 (Bilel 12-11): only the FIRST player is ever asked (start of Main Phase: turn player only)
++	VexRound(uint16_t step_, uint8_t flags_, uint8_t first_, bool only_first_ = false) :
++		Process(step_), flags(flags_), who(first_), last_p(first_), passes(0), rounds(0), used_any(false), chains(0), first(first_), only_first(only_first_) {}
++};
+ struct QuickEffect : public Process<false> {
+ 	bool skip_freechain;
+ 	bool is_opponent;
+@@ -237,6 +250,7 @@ struct BattleCommand : public Process<false> {
+ 	bool repeat_battle_phase;
+ 	bool second_battle_phase_is_optional;
+ 	bool previous_point_event_had_any_trigger_to_resolve;
++	bool vex_step_done{ false }; //patch 12: the Vex step of the current attack already ran
+ 	uint8_t reason_player;
+ 	effect* damage_change_effect;
+ 	owned_lua<group> cards_destroyed_by_battle;
+@@ -257,6 +271,15 @@ struct DamageStep : public Process<false> {
+ 	DamageStep(uint16_t step_, card* attacker_, card* attack_target_, bool new_attack_) :
+ 		Process(step_), backup_phase(0), new_attack(new_attack_), attacker(attacker_), attack_target(attack_target_), cards_destroyed_by_battle(nullptr) {}
+ };
++struct VexAttack : public Process<false> {
++	uint16_t backup_phase;
++	uint8_t backup_turn_player;
++	bool backup_in_round;
++	card* attacker;
++	card* target;
++	VexAttack(uint16_t step_, card* attacker_, card* target_) :
++		Process(step_), backup_phase(0), backup_turn_player(0), backup_in_round(false), attacker(attacker_), target(target_) {}
++};
+ struct ForcedBattle : public Process<false> {
+ 	uint16_t backup_phase;
+ 	ForcedBattle(uint16_t step_) :
+@@ -749,8 +772,8 @@ using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
+ 	SelectOption, SelectCard, SelectCardCodes, SelectUnselectCard,
+ 	SelectChain, SelectPlace, SelectPosition, SelectTributeP,
+ 	SortChain, SelectCounter, SelectSum, SortCard, SelectRelease,
+-	SelectTribute, QuickEffect, IdleCommand, PhaseEvent, PointEvent,
+-	BattleCommand, DamageStep, ForcedBattle, AddChain, SolveChain, SolveContinuous,
++	SelectTribute, QuickEffect, IdleCommand, PhaseEvent, PointEvent, VexRound,
++	BattleCommand, DamageStep, VexAttack, ForcedBattle, AddChain, SolveChain, SolveContinuous,
+ 	ExecuteCost, ExecuteOperation, ExecuteTarget, Destroy, Release,
+ 	SendTo, DestroyReplace, ReleaseReplace, SendToReplace, MoveToField,
+ 	ChangePos, OperationReplace, ActivateEffect, SummonRule, SpSummonRule,
