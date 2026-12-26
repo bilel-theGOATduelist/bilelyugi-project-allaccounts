@@ -23,7 +23,7 @@ SWITCHES: expansions\script\bilelyugi_settings.lua (open with Notepad / Bloc-not
 FINGERPRINTS (SHA-256)
  EDOPro.exe    17181696 bytes  f081e12e1b5aec39734af476bb430233fc99359ef555698468b56a62ec993c6a  (branch lead-v11)
  ocgcore.dll   4122833 bytes   b44388da9143c49ee8683b66f00f2c40d01a496b0bb42436a07950f36eec27ef
-TESTED: the real game on Linux from the same source: full duels against the computer (ABC deck and training partner), Leaders, Vex-set, Pyramid, Summa; more than 900 automatic duels without a problem; the installer in a simulation (install twice, uninstall = exactly the files of before).
-NOT TESTED: the game file on Windows. A Pyramid claim was tested in the automatic duels, not looked at on the screen.
+TESTED: the real game on Linux from the same source: full duels against the computer (ABC deck and training partner), Leaders, Vex-set, Pyramid (build, look, claim), Summa; more than 900 automatic duels without a problem; the installer in a simulation (install twice, uninstall = exactly the files of before).
+NOT TESTED: the game file on Windows; a duel between two PCs; replays.
 CHANGED IN THE GAME FOLDER: EDOPro.exe, ocgcore.dll, WindBot (2 files), 5 databases, 20 scripts, 8 pictures, 21 textures, 1 font, 11 puzzles, 2 decks, 1 line in expansions\strings.conf.
 SOURCES FOR THE AIs: FOR-AI_Game-v11_Sources_v1.zip or the GitHub repository bilelyugi-project-allaccounts, folder Game_v11.

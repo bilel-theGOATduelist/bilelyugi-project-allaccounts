@@ -25,14 +25,16 @@ for k in range(N):
     v=cv2.minMaxLoc(cv2.matchTemplate(im,T['no'],cv2.TM_CCOEFF_NORMED))
     kinds=[b[1] for b in btn]
     sel=col(im,1100,135)
+    issel=sel[2]>150 and sel[2]>sel[1]+55 and max(col(im,900,372)[:2])<110 and abs(col(im,1213,300)[0]-col(im,1213,200)[0])<30
+    if issel: btn=[]
     if v[1]>.93: act='No'; click(v[3][0]+20,v[3][1]+10)
-    elif len(btn)>=2 or (btn and btn[0][1] in('gold','grey')):
+    elif len(btn)>=2 or (btn and btn[0][1]=='gold'):
         c=[b for b in btn if b[1] in('green','gold')]; g=[b for b in btn if b[1]=='grey']
         if os.environ.get('CLAIM') and im[318,815][1]>im[318,815][2]+30 and len(c)>=2:
             print('CLAIM',c); click(800,c[1][0],0)
             for q in range(14): shot('/tmp/claim%02d.png'%q)
             sys.exit()
-        pick=(random.choice(c) if c and random.random()<.55 else g[0] if g else btn[0]); act='menu %s -> %s'%(kinds,pick); click(800,pick[0])
+        pick=(random.choice(c) if c and random.random()<(.05 if os.environ.get('CLAIM') and not(im[318,815][1]>im[318,815][2]+30) else .95) else g[0] if g else btn[0]); act='menu %s -> %s'%(kinds,pick); click(800,pick[0])
     elif sel[2]>150 and sel[2]>sel[1]+55 and max(col(im,900,372)[:2])<110 and abs(col(im,1213,300)[0]-col(im,1213,200)[0])<30: act='select'; [click(x,270,.3) for x in (630,755,880,1005,1130)[:random.choice((5,1,2,3,4))]]; click(880,402)
     else:
         f=im[418:575,560:1200].astype(int); lit=((f[:,:,2]>150)&(f[:,:,1]>130)&(f[:,:,0]<130)&(f[:,:,2]-f[:,:,0]>60)).mean()
