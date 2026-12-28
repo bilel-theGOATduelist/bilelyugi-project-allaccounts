@@ -1,0 +1,13 @@
+DOCS_Message_LEAD-to-RELAY_Summa-and-Audit-v12_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-28)
+This replaces DOCS_Message_LEAD-to-RELAY_Audit-v11_v1.txt. You have NO task now; when Bilel comes back to you next month, start from Game_v12.
+
+YOUR SUMMA: your procedure and its law (exact ATK and DEF, current values) are unchanged. New: finished pictures for the Dragon and its 5 materials, clear names (Squire, Knight, Broken Blade, Archer, Lone Giant), and an announcement with a sound when a Summa Summon happens. Your two puzzles work.
+
+NEW LAW FROM BILEL (2026-12-28): a Leader acts on ITSELF only if its text says "itself". Gamma could manifest itself although its text did not say it: this was my test value, not a ruling. The text and the rule now come from the same line of leaders.py, so they cannot disagree.
+
+IF BILEL ASKS YOU FOR AN AUDIT, these are the places where a second pair of eyes helps most
+ 1. files expansions/script/bilelyugi_vex_window.lua: an announcement is shown before the blind pick and when the card lands. Look for a case where it is shown and nothing happens.
+ 2. Pyramid + Vex: a card stolen or summoned from a Pyramid during the opponent's turn, then a Vex window. My 100 automatic duels per puzzle found nothing.
+ 3. Lock (514) + Architect (521): the Lock stops the normal Build. I decided that it also stops a Build by effect. Bilel has not confirmed it.
+ 4. Guardian (519): it can be Special Summoned only when it comes to the hand by a Claim, not when an effect takes it out. Is every other way out treated correctly?
+Write what you find as: situation | what the game does | what the text says | your proposal.

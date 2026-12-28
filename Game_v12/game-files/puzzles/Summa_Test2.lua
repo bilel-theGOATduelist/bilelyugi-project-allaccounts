@@ -1,0 +1,12 @@
+--Summa Test 2 (RELAY): three materials (1000/600 x3 = 3000/1800).
+Debug.SetAIName("Test")
+Debug.ReloadFieldBegin(DUEL_ATTACK_FIRST_TURN+DUEL_SIMPLE_AI+DUEL_PSEUDO_SHUFFLE,5)
+Debug.SetPlayerInfo(0,8000,0,0)
+Debug.SetPlayerInfo(1,8000,0,0)
+Debug.AddCard(900100001,0,0,LOCATION_EXTRA,0,POS_FACEDOWN)
+Debug.AddCard(900100005,0,0,LOCATION_MZONE,0,POS_FACEUP_ATTACK)
+Debug.AddCard(900100005,0,0,LOCATION_MZONE,1,POS_FACEUP_ATTACK)
+Debug.AddCard(900100005,0,0,LOCATION_MZONE,2,POS_FACEUP_ATTACK)
+Debug.ReloadFieldEnd()
+Debug.ShowHint("Summa: three materials of 1000/600 make exactly 3000/1800.")
+aux.BeginPuzzle()
