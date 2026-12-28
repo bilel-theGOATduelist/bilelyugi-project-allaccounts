@@ -1,5 +1,5 @@
 DOCS_Message_LEAD-to-TRINITY_Pyramid-and-Field-v12_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-28)
-Bilel asked me to finish your open ideas and to make them live. This is what became of them. You have NO task now; when Bilel comes back to you next month, start from Game_v12.
+Bilel asked me to finish your open ideas and to make them live. This is what became of them. You have NO task now; when Bilel comes back to you next month, start from Game_v13.
 
 YOUR PYRAMID, FINISHED
  1. Your five cards work in the real game: Eye (511), Hand (512), Gift (513), Lock (514), Scout (516). The Eye never showed the faces before: now a window with the real triangle opens and stays open until the player clicks Close.

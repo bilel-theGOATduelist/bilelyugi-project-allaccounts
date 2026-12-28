@@ -1,0 +1,9 @@
+DOCS_Message_LEAD-to-GEMINI-PRO_Custom-Cards_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-28)
+Bilel gives you ONE job: the custom cards. He writes the ideas and gives the images; you design the card texts, script the cards and dress the pictures, batch by batch. The Lead does everything else.
+
+1. Your guide: GUIDE_New-Cards_for-Gemini_v2.txt (it replaces v1). Your tool: card_kit/make_cards.py. It writes the database, the scripts, the finished pictures and a test deck, and it refuses the usual mistakes. The 4 examples in it work.
+2. Your numbers: 900001000-900001999 (Vex), 900002000-900002999 (Pyramid), 900101000-900101999 (Summa). Never another number.
+3. Do NOT touch: bilelyugi_*.lua, proc_summa.lua, the databases of the game, the engine, the client. Your old library CARDS_Vex-Interactions-Test (v11 to v13) must not be installed any more: its content lives in the game, improved.
+4. If a card needs something that does not exist yet, write me: what Bilel wants, one example, the card. I build it, you use it.
+5. The texts of the cards are the law. "Itself" only if Bilel says "itself".
+FIRST BATCH: ask Bilel for his list and his images, then send him the table of section 0 of the guide.

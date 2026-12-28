@@ -3,13 +3,13 @@ FOR: Trinity, Relay, Gemini Pro, and every other AI account of Bilel&&Yugi. Bile
 
 WHAT CHANGED
  1. From now on the LEAD builds the whole game: engine, client, field, camera, windows, Vex, Pyramid, Summa, computer opponent, installer. This includes the tasks that were yours and that were still open.
- 2. The game is assembled and works: GAME_Bilel-Yugi_v11_TEST was installed and played by Bilel on Windows ("great work"). GAME_Bilel-Yugi_v12_TEST is the next version.
+ 2. The game is assembled and works: GAME_Bilel-Yugi_v11_TEST was installed and played by Bilel on Windows ("great work"). GAME_Bilel-Yugi_v13_TEST is the next version.
  3. NEXT MONTH, when Bilel comes back to you, your work must START FROM MY FILES. Do not continue an older package, an older patch or an older camera, even if your chat still remembers it.
  4. GEMINI PRO is the only other AI with a building job: the custom cards, batch by batch, from Bilel's ideas and images. Nothing else.
 
 WHERE TO START (in this order, 10 minutes)
- a. Handoff DOCS_Handoff_MASTER_v88_LEAD.txt: read ONLY the block "TODAY" at the top, then section 37.
- b. GitHub bilelyugi-project-allaccounts, folder Game_v12, README.md. Without GitHub: ask Bilel for FOR-AI_Game-v12_Sources_v1.zip.
+ a. Handoff DOCS_Handoff_MASTER_v89_LEAD.txt: read ONLY the block "TODAY" at the top, then sections 37 and 38.
+ b. GitHub bilelyugi-project-allaccounts, folder Game_v13, README.md. Without GitHub: ask Bilel for FOR-AI_Game-v13_Sources_v1.zip.
  c. The message with your name in the folder Messages.
 
 IF BILEL GIVES YOU A TASK

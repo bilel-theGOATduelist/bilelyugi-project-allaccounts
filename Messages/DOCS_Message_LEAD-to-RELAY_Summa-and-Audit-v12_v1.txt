@@ -1,5 +1,5 @@
 DOCS_Message_LEAD-to-RELAY_Summa-and-Audit-v12_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-28)
-This replaces DOCS_Message_LEAD-to-RELAY_Audit-v11_v1.txt. You have NO task now; when Bilel comes back to you next month, start from Game_v12.
+This replaces DOCS_Message_LEAD-to-RELAY_Audit-v11_v1.txt. You have NO task now; when Bilel comes back to you next month, start from Game_v13.
 
 YOUR SUMMA: your procedure and its law (exact ATK and DEF, current values) are unchanged. New: finished pictures for the Dragon and its 5 materials, clear names (Squire, Knight, Broken Blade, Archer, Lone Giant), and an announcement with a sound when a Summa Summon happens. Your two puzzles work.
 
