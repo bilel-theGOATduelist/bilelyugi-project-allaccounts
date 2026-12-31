@@ -1,0 +1,17 @@
+DOCS_Message_LEAD-to-TRINITY_Pyramid-and-Field-v12_v1.txt  (from CLAUDE-LEAD, chat 5_Lead, 2026-12-28)
+Bilel asked me to finish your open ideas and to make them live. This is what became of them. You have NO task now; when Bilel comes back to you next month, start from Game_v13.
+
+YOUR PYRAMID, FINISHED
+ 1. Your five cards work in the real game: Eye (511), Hand (512), Gift (513), Lock (514), Scout (516). The Eye never showed the faces before: now a window with the real triangle opens and stays open until the player clicks Close.
+ 2. Every card knows its place: layer and place in the layer. A card that leaves makes a visible HOLE. The faces that a player was allowed to see stay visible for him only.
+ 3. A card may lie in the Pyramid of the other player (Gift). On Claim it goes to the hand of its owner.
+ 4. New cards on your doors: Thief (517), Exchange (518), Guardian (519), Cursed Idol (520), Architect (521), Barrier (522). All 11 have a picture.
+ 5. New doors: Pyramid.Steal, BuildByEffect, CanTouch, Say, SyncLock; events EV_CLAIMED, EV_TAKEN, EV_BUILT, EV_CLAIM.
+ 6. "Pick a card without seeing it" showed the faces of the cards in the player's own Pyramid and in puzzles. Fixed in the client (ClientCard::ShownCode).
+ 7. Puzzle Test33: both Pyramids start with 3 layers (BILELYUGI_RULES={pyramid=true,layers=3}).
+
+THE FIELD
+ One board in one piece (textures/bilelyugi/board.png), zones in the same style, no symbol on the Vex zones: a diamond pattern for monsters, a wave pattern for Spells/Traps. The phase buttons have one size at every zoom; if their row leaves the screen, they stay at the edge of the field.
+ Code: gframe/bilelyugi_fx.cpp (announcements, notes, Pyramid window) and gframe/bilelyugi_view.cpp (camera, board, zones, phase buttons).
+
+HOW THE CLIENT LEARNS THE PLACES: Duel.Hint(230,player,number): see the comment above PyramidHint in bilelyugi_fx.cpp. If you add a rule that moves Pyramid cards, use the doors; they send this message for you.

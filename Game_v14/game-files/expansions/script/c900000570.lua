@@ -1,0 +1,15 @@
+--Grand Library (900000570) - Bilel&&Yugi v14 test card (Extra Deck Spell/Trap), CLAUDE-LEAD
+Duel.LoadScript("bilelyugi_newcards.lua")
+local s,id=GetID()
+function s.initial_effect(c)
+	Extra.Register(c,2,2)
+	local e2=Effect.CreateEffect(c)
+	e2:SetDescription(aux.Stringid(id,0))
+	e2:SetCategory(CATEGORY_DRAW)
+	e2:SetType(EFFECT_TYPE_IGNITION)
+	e2:SetRange(LOCATION_SZONE)
+	e2:SetCountLimit(1)
+	e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk) if chk==0 then return Duel.IsPlayerCanDraw(tp,1) end end)
+	e2:SetOperation(function(e,tp) Duel.Draw(tp,1,REASON_EFFECT) end)
+	c:RegisterEffect(e2)
+end

@@ -1,0 +1,17 @@
+--Vex Banner (900000547) - Bilel&&Yugi v14 test card (Vex Armament), CLAUDE-LEAD
+Duel.LoadScript("bilelyugi_vex_interactions.lua")
+local s,id=GetID()
+function s.initial_effect(c)
+	local e0=Effect.CreateEffect(c)
+	e0:SetType(EFFECT_TYPE_ACTIVATE)
+	e0:SetCode(EVENT_FREE_CHAIN)
+	c:RegisterEffect(e0)
+	local e1=Effect.CreateEffect(c)
+	e1:SetType(EFFECT_TYPE_FIELD)
+	e1:SetCode(VexInt.EFFECT_PHASE)
+	e1:SetRange(LOCATION_SZONE)
+	e1:SetTargetRange(LOCATION_MZONE,0)
+	e1:SetTarget(function(e,c) return VexInt.IsLeader(c) end)
+	e1:SetValue(1)
+	c:RegisterEffect(e1)
+end

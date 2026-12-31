@@ -1,0 +1,1 @@
+pkill ygoprodll; sleep 1; cp /home/claude/edolin/bin/x64/release/ygoprodll /srv/game/; cp /home/claude/v11/ocg.so /srv/game/libocgcore.so; rm -f /srv/game/puzzles/BilelYugi*; cp -r /home/claude/v11/files/* /srv/game/; bash /home/claude/keep/rungame.sh
