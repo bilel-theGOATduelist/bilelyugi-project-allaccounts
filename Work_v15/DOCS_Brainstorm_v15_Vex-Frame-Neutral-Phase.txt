@@ -1,0 +1,26 @@
+DOCS_Brainstorm_v15_Vex-Frame-Neutral-Phase.txt  (CLAUDE-LEAD, chat 5_Lead, 2026-12-31)
+STATUS: BRAINSTORM ONLY. The game v14 that Bilel has is NOT changed. v13 and v14 are still not tested by him.
+[BILEL] = he said it. [LEAD] = proposal, NOT confirmed.
+
+1. FRAME OF THE VEX MONSTERS
+ [BILEL] Keep the layout of v13 (he liked the boxes: symbol + number of uses), but as close as possible to an official card. He wants options.
+ [LEAD] 3 options drawn (Vex_Frame_Options_v1.png), each with 3 and with 5 abilities. All have name bar, Attribute, Level stars, text box, ATK/DEF.
+  A = boxes in a row under the picture (order of v13); the text box says on whom each ability works; room for one ordinary effect. The picture is wider than high (470 x 343). RECOMMENDED.
+  B = square picture; the boxes are inside the text box with 2 or 3 words each; no room for an ordinary effect.
+  C = boxes in a column at the left of the picture (like Pendulum scales); room for an ordinary effect; the boxes are smaller.
+
+2. PHASE ZONE (replaces the place at the right margin of v14)
+ [BILEL] On the horizontal level of the turn phases, on MY LEFT. It does not pile cards. A destroyed Phase card goes to its OWNER'S Graveyard.
+ [LEAD] OPEN, shown on Field_Places_Options_v1.png: PHASE 1 = one zone for both players (a new Phase card sends the old one to its owner's Graveyard); each player sees it on his own left. RECOMMENDED. PHASE 2 = one zone for each player, both at the left, mine below, the opponent's above.
+
+3. NEUTRAL ZONE (replaces the place of v14 and the rule "a new Neutral card replaces the old one")
+ [BILEL] On the horizontal level of the turn phases, on MY RIGHT. It PILES several cards: it starts with 0 and builds up. It is like an Extra Deck that BOTH players can claim.
+ [BILEL] How it builds up and how a player claims a card: TO DISCUSS LATER.
+ [LEAD] Propositions to discuss.
+  BUILD UP: (a) a Neutral card that you play does its effect, then goes on the pile and not to the Graveyard; (b) "Offer": once in your turn you put 1 card of your hand, of any type, on the pile and get a small bonus; (c) only card effects put cards there.
+  CLAIM: (a) each Neutral card has its own claim condition printed on it, like an Extra Deck monster has materials; the first player who meets it takes the card; (b) exchange: put 1 card of your hand on the pile, take 1; (c) pay Life Points.
+  RECOMMENDED: build up (a) + claim (a).
+  LOOPHOLES TO CLOSE: claim limited to once per turn; a claimed card that is destroyed: Graveyard of its owner, or back on the pile (then a loop is possible); the pile is face-up and both players can read it (else nobody can plan); Neutral cards of one player help the other one too: this is the idea, but the owner must get something first.
+
+4. TRIAL CODE: folder Work_v15 of the repository bilelyugi-project-allaccounts: vexframes.py (the 3 frames), places_test.diff (the places, on the v14 client; seen in the real Linux client; the pile of 6 on the picture is a drawing, the rule is not built).
+NEXT: Bilel chooses frame A/B/C and Phase 1/2; then the Neutral rules, one step at a time.

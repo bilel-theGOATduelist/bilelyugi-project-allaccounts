@@ -1,0 +1,86 @@
+--- keep/gframe_v14/materials.cpp	2026-12-31 11:33:08.858739649 +0100
++++ edo4102/gframe/materials.cpp	2026-12-31 11:33:10.578585271 +0100
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "materials.h"
+ #include "custom_skin_enum.h"
+ 
+@@ -154,6 +155,16 @@
+ 
+ 	SetS3DVertex(vSideDeck[0], 0.2f, 0.1f, 1.0f, 1.3f, 0, 1, 0, 0, 0, 0); //BILEL&&YUGI v14
+ 	SetS3DVertex(vSideDeck[1], 7.7f, -0.1f, 6.9f, -1.3f, 0, 1, 0, 0, 0, 0);
++	{ //LAYOUT TEST v15 (env BY_LAY: 1 = one Phase place for both players, 2 = one place for each player)
++		const char* e = getenv("BY_LAY"); const int lay = e ? atoi(e) : 1;
++		for(int p = 0; p < 2; ++p) {
++			SetS3DVertex(vFieldSzone[1][0][p][7], 7.9f, -0.6f, 8.7f, 0.6f, 0, 1, 0, 0, 0, 0);
++			if(lay == 1)
++				SetS3DVertex(vFieldSzone[1][0][p][6], -0.8f, -0.6f, 0.0f, 0.6f, 0, 1, 0, 0, 0, 0);
++			else
++				SetS3DVertex(vFieldSzone[1][0][p][6], -0.8f, p ? -1.27f : 0.07f, 0.0f, p ? -0.07f : 1.27f, 0, 1, 0, 0, 0, 0);
++		}
++	}
+ 	//conti_act
+ 	vFieldContiAct[0][0].set(-0.8f, 0.1f, 0.0f);
+ 	vFieldContiAct[0][1].set(0.0f, 0.1f, 0.0f);
+--- keep/gframe_v14/bilelyugi_side.cpp	2026-12-31 11:33:08.849092051 +0100
++++ edo4102/gframe/bilelyugi_side.cpp	2026-12-31 11:33:10.580201877 +0100
+@@ -4,6 +4,7 @@
+ //  HINT_SIDE_CARD (235, p, data)  to player p only: his own cards. 0 = empty the list, otherwise one card number.
+ #include <algorithm>
+ #include <cwctype>
++#include <cstdlib>
+ #include "game_config.h"
+ #include <irrlicht.h>
+ #include "game.h"
+@@ -70,16 +71,32 @@
+ 			}
+ 		}
+ 	}
+-	//the Phase card of each player and the Neutral card: a place appears only when a card is there
++	//LAYOUT TEST v15: the places are always visible
++	const char* e = getenv("BY_LAY"); const int lay = e ? atoi(e) : 1; const char* n = getenv("BY_PILE"); const int pile = n ? atoi(n) : 0;
+ 	for(int p = 0; p < 2; ++p) {
+ 		for(int seq = 6; seq < 8; ++seq) {
+-			if(!dField.szone[p][seq])
++			if(p == 1 && (seq == 7 || lay == 1))
+ 				continue;
+ 			const auto* v = matManager.getSzone()[p][seq];
+ 			const float g = 0.06f;
+ 			DrawBoardPicture(seq == 6 ? BP_PHASE_CARD : BP_NEUTRAL, std::min(v[0].Pos.X, v[3].Pos.X) - g, std::min(v[0].Pos.Y, v[3].Pos.Y) - g, std::max(v[0].Pos.X, v[3].Pos.X) + g, std::max(v[0].Pos.Y, v[3].Pos.Y) + g);
+ 		}
+ 	}
++	if(pile) {
++		ClientCard* top = dField.szone[0][7] ? dField.szone[0][7] : dField.szone[1][7];
++		if(top) {
++			const Color white(0xffffffff);
++			const float cx = 8.3f, cy = 0.f, w = 0.34f, h = 0.5f;
++			for(int i = 0; i <= pile; ++i) {
++				const float z = 0.03f + 0.045f * i;
++				auto material = matManager.mCard;
++				material.setTexture(0, i == pile ? imageManager.GetTextureCard(top->code, imgType::ART) : imageManager.tCover[0]);
++				driver->setMaterial(material);
++				const irr::video::S3DVertex q[4] = { { cx - w, cy - h, z, 0, 0, 1, white, 0, 0 }, { cx + w, cy - h, z, 0, 0, 1, white, 1, 0 }, { cx - w, cy + h, z, 0, 0, 1, white, 0, 1 }, { cx + w, cy + h, z, 0, 0, 1, white, 1, 1 } };
++				driver->drawVertexPrimitiveList(q, 4, matManager.iRectangle, 2);
++			}
++		}
++	}
+ }
+ //the numbers and the click zones (2D part)
+ void Game::DrawSideNumbers() {
+@@ -108,14 +125,14 @@
+ 	if(dInfo.isInDuel && HasMargin()) {
+ 		for(int p = 0; p < 2; ++p) {
+ 			for(int seq = 6; seq < 8; ++seq) {
+-				if(!dField.szone[p][seq])
++				const char* e = getenv("BY_LAY"); if(p == 1 && (seq == 7 || !e || atoi(e) == 1))
+ 					continue;
+ 				const auto* v = matManager.getSzone()[p][seq];
+ 				const auto a = BoardToScreen(v[0].Pos.X, v[0].Pos.Y), b = BoardToScreen(v[3].Pos.X, v[3].Pos.Y);
+ 				const int x = static_cast<int>((a.X + b.X) / 2.f), y = static_cast<int>(std::max(a.Y, b.Y)) - 4;
+ 				if(!field.isPointInside({ x, y }))
+ 					continue;
+-				const irr::core::ustring label{ epro::wstringview(seq == 7 ? L"NEUTRAL" : L"PHASE") };
++				const char* n = getenv("BY_PILE"); const std::wstring word = seq == 7 ? (L"NEUTRAL " + std::to_wstring(n && atoi(n) ? atoi(n) : (dField.szone[0][7] || dField.szone[1][7]) ? 1 : 0)) : std::wstring(L"PHASE"); const irr::core::ustring label{ epro::wstringview(word) };
+ 				DrawShadowText(textFont, label, Rect(x - 60, y - 10, x + 60, y + 10), Resize(1, 1, 1, 1), 0xffffffff, 0xff000000, true, true);
+ 			}
+ 		}
