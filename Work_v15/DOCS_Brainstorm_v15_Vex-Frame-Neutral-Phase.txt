@@ -1,26 +1,57 @@
-DOCS_Brainstorm_v15_Vex-Frame-Neutral-Phase.txt  (CLAUDE-LEAD, chat 5_Lead, 2026-12-31)
-STATUS: BRAINSTORM ONLY. The game v14 that Bilel has is NOT changed. v13 and v14 are still not tested by him.
+DOCS_Brainstorm_v15_Vex-Frame-Neutral-Phase.txt  (CLAUDE-LEAD, chat 5_Lead, updated 2027-01-02)
+STATUS: BRAINSTORM ONLY. Nothing of v15 is built. v15 will be built on v14, after Bilel has tested more of v13 and v14.
 [BILEL] = he said it. [LEAD] = proposal, NOT confirmed.
 
-1. FRAME OF THE VEX MONSTERS
- [BILEL] Keep the layout of v13 (he liked the boxes: symbol + number of uses), but as close as possible to an official card. He wants options.
- [LEAD] 3 options drawn (Vex_Frame_Options_v1.png), each with 3 and with 5 abilities. All have name bar, Attribute, Level stars, text box, ATK/DEF.
-  A = boxes in a row under the picture (order of v13); the text box says on whom each ability works; room for one ordinary effect. The picture is wider than high (470 x 343). RECOMMENDED.
-  B = square picture; the boxes are inside the text box with 2 or 3 words each; no room for an ordinary effect.
-  C = boxes in a column at the left of the picture (like Pendulum scales); room for an ordinary effect; the boxes are smaller.
+0. HIS TEST OF v13 (2027-01-02, Windows): [BILEL] the sound works, the Vex sound too.
 
-2. PHASE ZONE (replaces the place at the right margin of v14)
- [BILEL] On the horizontal level of the turn phases, on MY LEFT. It does not pile cards. A destroyed Phase card goes to its OWNER'S Graveyard.
- [LEAD] OPEN, shown on Field_Places_Options_v1.png: PHASE 1 = one zone for both players (a new Phase card sends the old one to its owner's Graveyard); each player sees it on his own left. RECOMMENDED. PHASE 2 = one zone for each player, both at the left, mine below, the opponent's above.
+1. FRAME OF THE VEX MONSTERS: DECIDED
+ [BILEL 2027-01-02] OPTION C (boxes in a column at the left of the picture): "it leaves the possibility of overframe art".
+ [LEAD] Trial of overframe art: Vex_Frame_C_Overframe_v1.png. The creature comes out of the window; name, stars, boxes and text stay on top. For Gemini: an overframe image = a PNG with a TRANSPARENT background + one background image.
 
-3. NEUTRAL ZONE (replaces the place of v14 and the rule "a new Neutral card replaces the old one")
- [BILEL] On the horizontal level of the turn phases, on MY RIGHT. It PILES several cards: it starts with 0 and builds up. It is like an Extra Deck that BOTH players can claim.
- [BILEL] How it builds up and how a player claims a card: TO DISCUSS LATER.
- [LEAD] Propositions to discuss.
-  BUILD UP: (a) a Neutral card that you play does its effect, then goes on the pile and not to the Graveyard; (b) "Offer": once in your turn you put 1 card of your hand, of any type, on the pile and get a small bonus; (c) only card effects put cards there.
-  CLAIM: (a) each Neutral card has its own claim condition printed on it, like an Extra Deck monster has materials; the first player who meets it takes the card; (b) exchange: put 1 card of your hand on the pile, take 1; (c) pay Life Points.
-  RECOMMENDED: build up (a) + claim (a).
-  LOOPHOLES TO CLOSE: claim limited to once per turn; a claimed card that is destroyed: Graveyard of its owner, or back on the pile (then a loop is possible); the pile is face-up and both players can read it (else nobody can plan); Neutral cards of one player help the other one too: this is the idea, but the owner must get something first.
+2. PHASE ZONE: DECIDED
+ [BILEL 2026-12-31] On the level of the turn phases, on my left; does not pile; a destroyed Phase card goes to its owner's Graveyard.
+ [BILEL 2027-01-02] PHASE 1 = one zone for both players. A new Phase card sends the old one to its owner's Graveyard.
 
-4. TRIAL CODE: folder Work_v15 of the repository bilelyugi-project-allaccounts: vexframes.py (the 3 frames), places_test.diff (the places, on the v14 client; seen in the real Linux client; the pile of 6 on the picture is a drawing, the rule is not built).
-NEXT: Bilel chooses frame A/B/C and Phase 1/2; then the Neutral rules, one step at a time.
+3. NEUTRAL PILE: NEW IDEA (replaces "starts with 0 and builds up" and my proposition "a played card goes on the pile")
+ [BILEL 2026-12-31] On the level of the turn phases, on my right. Both players can claim.
+ [BILEL 2027-01-02] The Neutral cards are SPECIAL cards, put there BEFORE the duel starts, chosen by a tournament organisation, a judge, the public or a challenge. They have CONDITIONS. A player who meets the condition claims the card: Special Summon it, add it to the hand, etc. ("something like that").
+ [LEAD] How to choose them: a "challenge file" = an ordinary deck file made in the deck editor; the host selects it in the Host window. 3 to 5 cards, face-up for both players from the start.
+ [LEAD] Claim: no Chain. When a condition is met the pile shines and a button "Claim" appears; both at the same time = the turn player first. 1 claim per turn. The reward (summon / hand) is written on the card.
+ [LEAD] Examples of conditions: destroy 3 monsters in one turn; have 2000 LP or less; defeat in battle a monster with more ATK; build 3 layers of the Pyramid; use 3 Vex abilities in one turn.
+ [LEAD] LOOPHOLES: conditions must not all be easy for the player who already wins; a claimed card that leaves the field goes to the Graveyard of the player who claimed it, never back to the pile.
+ OPEN: the two Neutral cards of v14 (Well, Forge: both players use them) do not fit this idea any more; Bilel decides.
+
+4. THE SPREAD DECK AT A VEX-SET
+ [BILEL] The deck must be seen spread out when a player wants to Vex-set (older wishes, O30: refused cards marked; cards without a zone revealed at their place).
+ [LEAD] Deck_Spread_Options_v1.png. SPREAD 1 = the deck lies on the table in overlapping rows, the card under the mouse rises. RECOMMENDED. SPREAD 2 = a window with all the cards apart. Both: numbers on the picks, cross on the cards refused before (until a shuffle).
+
+5. FIELD SPELLS
+ [BILEL] The picture of a Field Spell must cover the Vex zones too: they are part of the field.
+ [LEAD] Field_Spell_Options_v1.png, seen in the real Linux client. FIELD 1 = all the card zones. FIELD 2 = the whole mat; with two fields each player has his half. RECOMMENDED. The Vex zones become glass while a field is active. The picture is never stretched. Trial: fieldspell_test.diff.
+
+6. TEXTS OF THE VEX WINDOWS
+ [BILEL] "Your card resolved" is vague; better "After your card resolved".
+ [LEAD] Every title starts with AFTER, START OF or BEFORE, and names the card when it can: After "Mulcharmy Fuwalos" resolved / After the battle / After your opponent's Normal Summon / Start of your Main Phase 1 / Before the end of your Main Phase 1. Announcement: "Your opponent Vex-sets 5 cards. Choose 5 face-down cards from his deck."
+
+7. VEX-SET SPELLS AND TRAPS ARE TOO STRONG
+ [BILEL] Vex-set monsters are balanced: they need a Leader, a battle or a card effect to turn face-up. Vex-set Spells/Traps are not controlled: the player who goes first builds a board, Vex-sets 5 cards in turn 2 and activates his Spells/Traps at once in turn 3. Unfair for the player who goes second. They must need the coordination of Vex cards too. New abilities are needed.
+ CHECKED IN THE CODE [LEAD]: true. Today the only limit is "not during the turn it was Vex-set"; from the next turn there is none.
+ [BILEL] NEW IDEA: Vex Spells and Vex Traps. Vex monsters have abilities on monsters, Vex Spells on Spells, Vex Traps on Traps. Later: combinations (a Vex monster with abilities on Spells and monsters).
+ [BILEL] IDEA, not defined: Spells and Traps in Defense Position.
+ [LEAD] The two ideas together (Dormant_Spells_Traps_Idea_v1.png): a Vex-set Spell/Trap is placed in face-down DEFENSE Position = DORMANT: it cannot be activated. AWAKENED = turned upright: from then on it is an ordinary face-down card.
+  HOW TO AWAKEN: A = only a Vex ability or a card effect. B = the same, and also once in your own turn by sending 1 card from your hand to the Graveyard (the slow natural way, like the battle for the monsters). RECOMMENDED. C = one card awakens by itself at the start of each of your turns.
+  ABILITIES FOR SPELLS/TRAPS, twins of the 5 monster abilities: Manifest -> AWAKEN. Vex Block -> VEX GUARD (a dormant card is destroyed in place of another card of yours). Change Position -> SEAL (turn 1 face-down Spell/Trap of the opponent dormant; he can awaken it again). Swap Zones -> SWAP (Vex zone <-> normal zone). Vex Attack -> VEX CAST (activate an awakened Normal Spell in the opponent's turn).
+  LIMITS: 1 face-up Vex monster + 1 Vex Spell + 1 Vex Trap per player; still ONE ability per phase in total. Small numbers for Awaken (x1 or x2), otherwise one card per phase could awaken before the first Main Phase.
+  OTHER USE OF DEFENSE: a face-up Continuous Spell/Trap may be turned to Defense Position: its effect stops, but card effects cannot destroy it.
+  NAMES: the v14 family "Vex-Play" sounds like "Vex Spell": rename it when the names are decided.
+
+8. HUGE DECK PILE
+ [BILEL] A Main Deck of 120 cards can hide the Graveyard.
+ CHECKED: true (Deck_Pile_120_v1.png). The pile grows up to 60 cards today. [LEAD] PILE 1: it stops growing at 15 cards; the number under it stays exact. Same for the Extra Deck and the Side Deck. In the trial the whole Graveyard is visible.
+
+9. THE EXTRA RULES OF EDOPRO (texts and scripts read on 2027-01-02; they are fan-made versions of the anime rules; never tested together with our rules)
+ Sealed Duel: 9 random packs each, build a deck from them. Booster Draft: in turn, take 1 card from open packs until 45 cards. Destiny Draw: choose up to 5 cards before the duel; once, when your LP are half of his or less and only he has monsters, one of them goes on top of your Deck. Concentration: no hand, no draw; once per turn take a card of the face-down deck and say its type; right = play it. Boss Duel: one player with a boss deck against a team, LP x number of opponents, Graveyard back to the hand in the Standby Phase. Battle City: many old anime rules (Normal Summon in face-up Defense, all Spells fast in the Battle Phase, no attack by an Extra Deck monster in its first turn). Duelist Kingdom: no direct attack, one attack per turn, no Tributes, you lose if you have no monster and summon none. Dimension Duel: no Tributes, choose the ATK/DEF from 0 to the printed number, a destroyed monster costs its controller that much LP. Turbo Duel: a permanent Speed World field whose counters grow; only Speed Spells. Rule of the day: each player starts with a Field Spell of his deck that card effects cannot remove. Command Duel: a random event for both players at the start of every turn. Virtual World: Deck Master = a monster chosen before the duel; a player without one at the end of a phase loses. Action Duel: a shared Action Field; win rock-paper-scissors to get a surprise card.
+ [LEAD] WHAT WE CAN TAKE: (a) Deck Master -> a VEX COMMANDER: each player chooses 1 Vex monster before the duel, it waits outside and can come once. (b) Concentration -> THE CALL: the player who picks blind at a Vex-set says "Monster", "Spell" or "Trap"; right = that card stays in the deck. (c) Dimension -> choose the ATK/DEF of a material, to reach the exact sum of a Summa Summon. (d) Destiny Draw -> Neutral cards with conditions for the player who is losing. (e) Command -> a judge's event every few turns, from the Neutral pile. (f) Battle City -> Vex Cast.
+
+10. TRIAL CODE: folder Work_v15 of the repository bilelyugi-project-allaccounts (vexframes.py, overframe.py, places_test.diff, fieldspell_test.diff, pictures).
+NEXT: Bilel chooses Field 1/2, Spread 1/2, Awaken A/B/C. Then the abilities of the Vex Spells/Traps one by one, then the Neutral conditions. He goes on testing v13, then v14.

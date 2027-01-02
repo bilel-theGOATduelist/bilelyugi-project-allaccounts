@@ -1,0 +1,69 @@
+--- ../../keep/gframe_v14/drawing.cpp	2026-12-31 11:33:09.368960540 +0100
++++ drawing.cpp	2027-01-02 00:55:43.241023208 +0100
+@@ -1,3 +1,5 @@
++#include <cstdlib>
++#include <cmath>
+ #include <cmath>
+ #include <algorithm>
+ #include "game_config.h"
+@@ -65,6 +67,43 @@
+ 	auto DrawFieldSpell = [&]() -> bool {
+ 		if(!gGameConfig->draw_field_spell)
+ 			return false;
++		if(const char* e = getenv("BY_FIELD"); e && atoi(e) > 0) { //TRIAL v15: the field picture covers the Vex zones too. 1 = all the zones, 2 = the whole mat
++			const int mode = atoi(e);
++			uint32_t code[2];
++			for(int p = 0; p < 2; ++p)
++				code[p] = dField.szone[p][5] && dField.szone[p][5]->position & POS_FACEUP ? dField.szone[p][5]->code : 0;
++			if(!(code[0] | code[1]))
++				return false;
++			//outline of the mat, clockwise, in board units; lower half (my side) y >= 0
++			static const float FULL[][2] = { { 3.95f, 0.00f }, { 8.80f, 0.00f }, { 8.80f, 3.77f }, { 8.54f, 3.99f }, { 7.05f, 3.99f }, { 6.79f, 4.25f }, { 6.79f, 5.33f }, { 6.53f, 5.59f }, { 1.37f, 5.59f }, { 1.11f, 5.33f }, { 1.11f, 4.25f }, { 0.85f, 3.99f }, { -0.64f, 3.99f }, { -0.90f, 3.77f }, { -0.90f, 0.00f } };
++			for(int p = 0; p < 2; ++p) {
++				const auto c = code[p] ? code[p] : code[1 - p];
++				auto* t = imageManager.GetTextureField(c);
++				if(!t)
++					continue;
++				const bool one = !code[0] || !code[1] || code[0] == code[1];
++				irr::video::S3DVertex v[16]; irr::u16 idx[16]; int n = 0;
++				const auto Put = [&](float px, float py) {
++					//never stretched: 1 unit of the board = the same size in both directions. One field: the picture goes over both halves. Two fields: each half shows its own
++					const float H = 11.36f, W = mode == 2 ? 10.f : 5.5f, cx = 3.95f;
++					float u, w;
++					if(one) { u = 0.5f + (px - cx) / H; w = 0.5f + py / H; }
++					else { const float f = p ? -1.f : 1.f; u = 0.5f + f * (px - cx) / W * 1.f; w = 0.5f + (std::abs(py) - 2.84f) / W; }
++					v[n] = irr::video::S3DVertex(px, py, 0.f, 0, 0, 1, 0xffffffff, u, w); idx[n] = static_cast<irr::u16>(n); ++n;
++				};
++				const float f = p ? -1.f : 1.f;
++				if(mode == 1) {
++					Put(1.2f, 0.f); Put(6.7f, 0.f); Put(6.7f, 5.6f * f); Put(1.2f, 5.6f * f);
++				} else
++					for(const auto& q : FULL) Put(q[0], q[1] * f);
++				auto m = matManager.mTexture;
++				m.setTexture(0, t);
++				m.BackfaceCulling = false;
++				driver->setMaterial(m);
++				driver->drawIndexedTriangleFan(v, n, idx, n - 2);
++			}
++			return true;
++		}
+ 		uint32_t fieldcode1 = 0;
+ 		if(dField.szone[0][5] && dField.szone[0][5]->position & POS_FACEUP)
+ 			fieldcode1 = dField.szone[0][5]->code;
+--- ../../keep/gframe_v14/bilelyugi_view.cpp	2026-12-31 11:33:09.369381767 +0100
++++ bilelyugi_view.cpp	2027-01-02 01:05:34.636801026 +0100
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ //BILEL&&YUGI (CLAUDE-LEAD, chat 5_Lead): THE BOARD VIEW. One place for everything that depends on the camera.
+ //
+ //THE SCREEN IS CUT IN FIXED PARTS (see Tray and FieldRect), like a window looking at the board:
+@@ -309,7 +310,8 @@
+ 	const auto Zone = [&](const irr::video::S3DVertex* v, float z) { ZoneQuad(driver, v, z); };
+ 	const auto VexZone = [](int p, int i) { return i < 5 ? matManager.vFieldMzone[p][7 + i] : matManager.getSzone()[p][8 + i - 5]; };
+ 	for(int kind = 0; kind < 2; ++kind) {
+-		driver->setMaterial(BoardMaterial(BoardTexture(kind ? BP_ZONE_SPELL : BP_ZONE_MONSTER)));
++		const auto FieldUp = [&](int q) { return dField.szone[q][5] && (dField.szone[q][5]->position & POS_FACEUP); }; //TRIAL v15: with a field picture the Vex zones become glass
++		driver->setMaterial(BoardMaterial(BoardTexture(kind ? BP_ZONE_SPELL : BP_ZONE_MONSTER), getenv("BY_FIELD") && atoi(getenv("BY_FIELD")) > 0 && (FieldUp(0) || FieldUp(1)) ? 0.72f : 1.f));
+ 		for(int p = 0; p < 2; ++p)
+ 			for(int i = 0; i < 5; ++i)
+ 				Zone(VexZone(p, kind * 5 + i), 0.002f);
