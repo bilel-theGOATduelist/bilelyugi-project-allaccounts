@@ -9,7 +9,7 @@ say "1 tools"; need=""; for p in xz:xz-utils g++:g++ rsvg-convert:librsvg2-bin c
 [ -z "$need" ] || (apt-get update -qq; apt-get install -y -qq $need >/dev/null)
 python3 -c "import numpy,PIL,fontTools" 2>/dev/null || pip install -q --break-system-packages numpy pillow fonttools
 say "2 files"; tar -C / --no-same-owner -xJf "$HERE/workspace.tar.xz"
-say "3 official cards and scripts"; [ -d /tmp/cs ] || git clone -q --depth 1 https://github.com/ProjectIgnis/CardScripts /tmp/cs; [ -d /tmp/bc ] || git clone -q --depth 1 https://github.com/ProjectIgnis/BabelCDB /tmp/bc
+say "3 official cards and scripts"; [ -d /tmp/cs ] || git clone -q --depth 1 https://github.com/ProjectIgnis/CardScripts /tmp/cs; cp /home/claude/keep/eng14.diff /tmp/; [ -d /tmp/bc ] || git clone -q --depth 1 https://github.com/ProjectIgnis/BabelCDB /tmp/bc
 cp /home/claude/keep/harness_vex2_rand.py /home/claude/keep/stress2.py /home/claude/keep/open.sh /home/claude/keep/mm.sh /tmp/
 say "4 engine"; bash /home/claude/keep/mk.sh /home/claude/v11/core /home/claude/v11/obj /home/claude/v11/ocg.so; ls -la /home/claude/v11/ocg.so
 if [ "$1" = client ]; then

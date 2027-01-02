@@ -1,5 +1,5 @@
-DOCS_Brainstorm_v15_Vex-Frame-Neutral-Phase.txt  (CLAUDE-LEAD, chat 5_Lead, updated 2027-01-02, second time)
-STATUS: BRAINSTORM ONLY. Nothing of v15 is built. v15 will be built on v14, after Bilel has tested more of v13 and v14.
+DOCS_Brainstorm_v15_Vex-Frame-Neutral-Phase.txt  (CLAUDE-LEAD, chat 5_Lead, updated 2027-01-02, third time)
+STATUS: GAME_Bilel-Yugi_v15_TEST IS BUILT (on v14) with sections 1, 2, 4, 5 and 6. STILL BRAINSTORM: sections 3 (Neutral), 7 (Vex Spells/Traps), 9 (Extra Rules). Bilel has not tested v14 and v15 yet.
 [BILEL] = he said it. [LEAD] = proposal, NOT confirmed.
 
 0. HIS TEST OF v13 (2027-01-02, Windows): [BILEL] the sound works, the Vex sound too.
@@ -7,9 +7,10 @@ STATUS: BRAINSTORM ONLY. Nothing of v15 is built. v15 will be built on v14, afte
 1. FRAME OF THE VEX MONSTERS
  [BILEL 2027-01-02] OPTION C (boxes in a column at the left), because of the overframe art. The art itself comes later with Gemini.
  [BILEL 2027-01-02, second message] The TEXT BOX MUST STAY FREE: Normal Vex monsters need their story, Effect Vex monsters need their effect. So the SYMBOL, the NUMBER and the TARGET of every ability are ALL in the picture space, in a smart way, with the overframe technique.
- [LEAD] 2 propositions, Vex_Frame_C_Abilities-in-Picture_v1.png (vexframes2.py): C1 = the boxes of C, with a ribbon that enters the picture and carries the target. RECOMMENDED. C2 = a bigger picture, plates on its lower edge.
+ [BILEL 2027-01-02, third message] C1: the boxes of C, with a ribbon that enters the picture and carries the target.
+ BUILT in v15: card_picture.py make_vex (overframe art possible), the 7 Leaders, the card kit, guide v4.
 
-2. PHASE ZONE: DECIDED
+2. PHASE ZONE: DECIDED, BUILT IN v15
  [BILEL 2026-12-31] On the level of the turn phases, on my left; does not pile; a destroyed Phase card goes to its owner's Graveyard.
  [BILEL 2027-01-02] PHASE 1 = one zone for both players. A new Phase card sends the old one to its owner's Graveyard.
 
@@ -25,16 +26,22 @@ STATUS: BRAINSTORM ONLY. Nothing of v15 is built. v15 will be built on v14, afte
 4. THE SPREAD DECK AT A VEX-SET
  [BILEL] The deck must be seen spread out when a player wants to Vex-set (older wishes, O30: refused cards marked; cards without a zone revealed at their place).
  [BILEL 2027-01-02] REFUSED: the two rows and the window (Deck_Spread_Options_v1.png). HE WANTS: like a person who spreads a deck between his two hands, or like the zoom wheel of a camera: the place he looks at opens, the cards he does not look at are squeezed.
- [LEAD] PLAYABLE TRIAL sent in the chat: Work_v15/spread.html (open it in a browser): a fan, the cards under the mouse open and rise, the others squeeze, mouse wheel = zoom, 55 or 120 cards, numbers on the picks, cross on the refused cards. The formula is the function "bend" (fisheye with fixed ends). WAITING for his opinion.
+ [LEAD] PLAYABLE TRIAL sent in the chat: Work_v15/spread.html (open it in a browser): a fan, the cards under the mouse open and rise, the others squeeze, mouse wheel = zoom, 55 or 120 cards, numbers on the picks, cross on the refused cards. The formula is the function "bend" (fisheye with fixed ends).
+ [BILEL 2027-01-02, third message] "I like what you did ... Let's make it something like that." Two complaints about the trial: he could not click the black card (it was a refused card: his own rule, but not explained well enough) and he could not take back a card that had a number.
+ BUILT in v15 (bilelyugi_spread.cpp): click the number or the small card in the tray = give it back; nothing is sent before OK (1 card asked = the first click sends); over the fan the cards wait, so the numbers do not run away from the mouse; a blocked card says why. Seen on the real Linux client against the computer.
+ NOT BUILT: the owner does not see the other player's picking; the cards without a zone are not revealed at their place in the fan (old wish O30 c).
 
 5. FIELD SPELLS
  [BILEL] The picture of a Field Spell must cover the Vex zones too: they are part of the field.
  [BILEL 2027-01-02] He does NOT want the Lead to make field pictures. He means the OFFICIAL ART of the Field Spell that he plays: it covers the whole field.
+ [BILEL 2027-01-02, third message] FIELD 2: the whole field. BUILT IN v15.
  [LEAD] FIELD 2 = the whole mat, with the art of the card itself (the landscapes of Field_Spell_Options_v1.png were only test pictures, they are not in the game). With two fields each player has his half. The Vex zones become glass while a field is active. Trial: fieldspell_test.diff.
 
 6. TEXTS OF THE VEX WINDOWS
  [BILEL] "Your card resolved" is vague; better "After your card resolved".
  [LEAD] Every title starts with AFTER, START OF or BEFORE, and names the card when it can: After "Mulcharmy Fuwalos" resolved / After the battle / After your opponent's Normal Summon / Start of your Main Phase 1 / Before the end of your Main Phase 1. Announcement: "Your opponent Vex-sets 5 cards. Choose 5 face-down cards from his deck."
+
+ BUILT IN v15 (strings.py; the card name is put in by the client, Game::NameCard).
 
 7. VEX-SET SPELLS AND TRAPS ARE TOO STRONG
  [BILEL] The player who goes first builds a board, Vex-sets 5 cards in turn 2 and activates his Spells/Traps at once in turn 3: unfair. Checked in the code: true, the only limit today is "not during the turn it was Vex-set".
@@ -56,4 +63,4 @@ STATUS: BRAINSTORM ONLY. Nothing of v15 is built. v15 will be built on v14, afte
  [LEAD] WHAT WE CAN TAKE: (a) Deck Master -> a VEX COMMANDER: each player chooses 1 Vex monster before the duel, it waits outside and can come once. (b) Concentration -> THE CALL: the player who picks blind at a Vex-set says "Monster", "Spell" or "Trap"; right = that card stays in the deck. (c) Dimension -> choose the ATK/DEF of a material, to reach the exact sum of a Summa Summon. (d) Destiny Draw -> Neutral cards with conditions for the player who is losing. (e) Command -> a judge's event every few turns, from the Neutral pile. (f) Battle City -> Vex Cast.
 
 10. TRIAL CODE: folder Work_v15 of the repository bilelyugi-project-allaccounts (vexframes.py, overframe.py, vexframes2.py, places_test.diff, fieldspell_test.diff, spread.html, pictures).
-ORDER PROPOSED [LEAD]: (1) his opinion on the spread trial and on C1/C2; (2) the abilities of the Vex Spells and Vex Traps, one by one, Seal first; (3) the limits; (4) the Defense Position for Spells/Traps; (5) the Neutral conditions; (6) his remarks on v13 and v14; then build v15 on v14. LATER: Extra Rules, names, art with Gemini.
+ORDER PROPOSED [LEAD]: (1) the abilities of the Vex Spells and Vex Traps, one by one, Seal first; (2) the limits; (3) the Defense Position for Spells/Traps; (4) the Neutral conditions; (5) his remarks on v13, v14 and v15; then v16. LATER: Extra Rules, names, art with Gemini.
